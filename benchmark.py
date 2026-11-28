@@ -10,6 +10,7 @@ import traceback
 import sys
 import time
 import inspect
+import pickle
 sys.path.insert(0, '../lean-benchmark')
 import lean_benchmark
 import goals as goals_module
@@ -146,6 +147,27 @@ def invoke_tool(cwd,*cmd,capture=False):
         logging.debug(f'return code: {e.returncode}')
         raise
     return outstr,res.returncode
+
+
+def check_results_of_build(pickles_before, expected):
+    """The results get-results has just written must be those of the firmware just built. A load that reports
+    success without programming the board leaves the previous firmware there, which answers the handshake with its own
+    results: seen once on the STM32U5A5 through lean-hwbridge (2026-11-28), with every step reporting success.
+    pickles_before: the result files there before get-results. expected: the info fields that name the build, {field:
+    value}. Returns what is wrong, or None. Results that are not the build's are renamed *.pickle.stale, so that
+    format_results.py leaves them out."""
+    new = sorted(set(glob.glob('*.pickle')) - pickles_before)
+    if len(new) != 1:
+        return f'get-results should have written one result file, it wrote {len(new)}: {", ".join(new) or "none"}'
+    with open(new[0], 'rb') as f:
+        info = pickle.load(f)['info']
+    got = dict(zip(info[0::2], info[1::2]))
+    wrong = [f'{k} {got.get(k)!r} instead of {v!r}' for k, v in expected.items() if got.get(k) != v]
+    if not wrong:
+        return None
+    os.rename(new[0], new[0] + '.stale')
+    return (f'the board ran another firmware than the one just built (did the load really program it?): its results '
+            f'have {", ".join(wrong)}; set aside as {new[0]}.stale')
 
 
 if __name__ == '__main__':
@@ -607,6 +629,7 @@ if __name__ == '__main__':
                                     exit(-7)
                             if(not hwp.run_in_parallel):
                                 p1_join()
+                            pickles_before = set(glob.glob('*.pickle'))  # get-results' own is the one that appears
                             p2 = Process(target=tool,args=[None,'./get-results',device,'--device-timeout=180','--write=1',f'--sync-timeout={args.sync_timeout}'])
                             p2.start()
                             if(hwp.run_in_parallel):
@@ -617,6 +640,13 @@ if __name__ == '__main__':
                                 error,trace = p2.exception
                                 logging.error(trace)
                                 exit(-8)
+                            if not args.dry_run:
+                                problem = check_results_of_build(pickles_before, {
+                                    'algo': algo, 'pset': str(pset_code), 'crypto_lib': lib_codename, 'goal': goal,
+                                    'goal_opts': opts_str, 'cores': core_set})
+                                if problem:
+                                    logging.error(problem)
+                                    exit(-11)
 
                             # build stub target for static memory sizes
                             logging.info('build crypto-benchmark STUB for size')
