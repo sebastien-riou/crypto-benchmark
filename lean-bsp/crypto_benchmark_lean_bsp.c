@@ -275,7 +275,9 @@ int app_main(void) {
 
 /* ---- faults: the BSP calls this from its fault handlers, then stops ----
  * The report goes through lean-benchmark's print, lean-com framed once the handshake has run, raw before, as
- * crypto-benchmark-m5531's HardFault report did. Formatted here, without printf: the stack may be what failed. */
+ * crypto-benchmark-m5531's HardFault report did. Formatted here, without printf: the stack may be what failed. Like
+ * the exception report of the benchmark's core, it starts with "EXCEPTION" and ends with an "Error code" line, where
+ * lean_benchmark.py stops. */
 
 static char *put_str(char *p, const char *s) {
     while (*s) *p++ = *s++;
@@ -296,7 +298,7 @@ void app_on_fault(uint32_t reason, uintptr_t pc) {
     p = put_hex(p, reason);
     p = put_str(p, " PC=");
     p = put_hex(p, (uint32_t)pc);
-    p = put_str(p, "\r\n  halted, any results above are invalid");
+    p = put_str(p, "\r\nError code: halted, results are invalid");  /* as long as the text it replaced */
     *p = 0;
     LBMK_println(msg);
 }
