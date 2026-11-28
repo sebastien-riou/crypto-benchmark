@@ -248,7 +248,7 @@ if __name__ == '__main__':
         logging.info(f'Detected hardware platforms: {hwp}')
     #refine hw_platforms: each entry can be 
     # - a path to a python file describing the platform
-    # - a name, i.e., 'rp2350'
+    # - a name, i.e., 'pico2'
     hw_platforms = []
     for i in range(len(hwp)):
         original = hwp[i]

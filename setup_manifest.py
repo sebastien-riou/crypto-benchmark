@@ -96,33 +96,45 @@ ADDONS = {
             "docs_hint": "pqmicrolib-library/BUILD.md",
         },
     ],
+    # the boards: lean-bsp BSPs, cloned next to this repository where lean-bsp looks for them. initial-setup sets up
+    # LEAN_BSP before the first of them, then builds a firmware per target with hardware-platforms/<helper_module>.py.
+    # Pinned by commit: lean-bsp's repositories have no tags.
     "hardware-platforms": [
         {
-            "name": "crypto-benchmark-rp2350",
+            "name": "lean-bsp-nucleo-u5a5",
             "host": "github",
-            "path": "sebastien-riou/crypto-benchmark-rp2350",
-            "default_tag": "crypto-benchmark-0.0.18",
-            "helper_module": "legacy/rp2350",  # hardware-platforms/legacy/rp2350.py, until the board repos retire
-            # idempotent: clone pico-sdk if missing, build picotool with USB support if missing
-            "setup": ["./setup-pico-sdk", "./setup-picotool"],
+            "path": "sebastien-riou/lean-bsp-nucleo-u5a5",
+            "commit": "1d7fcbb644400f27740fe2ce97105d7bfa608ec9",
+            "helper_module": "nucleo-u5a5",
+            "setup": None,
         },
         {
-            "name": "crypto-benchmark-stm32u5",
+            "name": "lean-bsp-numaker-m5531",
             "host": "github",
-            "path": "sebastien-riou/crypto-benchmark-stm32u5",
-            "default_tag": "crypto-benchmark-0.0.16",
-            "helper_module": "legacy/stm32u5",  # hardware-platforms/legacy/stm32u5.py
-            "setup": None,  # nothing extra needed beyond its own repo
+            "path": "sebastien-riou/lean-bsp-numaker-m5531",
+            "commit": "c3d49e535b02d69c7ebd2c5975876808a363534b",
+            "helper_module": "numaker-m5531",
+            "setup": None,
         },
         {
-            "name": "crypto-benchmark-m5531",
+            "name": "lean-bsp-pico2",
             "host": "github",
-            "path": "sebastien-riou/crypto-benchmark-m5531",
-            "default_tag": "crypto-benchmark-0.0.16",
-            "helper_module": "legacy/m5531",  # hardware-platforms/legacy/m5531.py
-            "setup": ["pipenv install"],  # bootstraps its own pyocd venv
+            "path": "sebastien-riou/lean-bsp-pico2",
+            "commit": "ce65b8a2c56128da31da30f3c4bc4a987bbbfe9e",
+            "helper_module": "pico2",
+            "setup": ["./setup-pico-sdk"],  # idempotent: clones pico-sdk 2.2.0 next to it if missing
         },
     ],
+}
+
+# lean-bsp itself, which every hardware platform needs: set up once, before the first of them. Its build step installs
+# `lbsp` with pipx, for benchmark.py; initial-setup's own firmware builds run it from this clone instead.
+LEAN_BSP = {
+    "name": "lean-bsp",
+    "host": "github",
+    "path": "sebastien-riou/lean-bsp",
+    "commit": "9b101112642677f12543ed03819f3af7c77f774d",
+    "build": ["pipx install --editable ."],
 }
 
 MANUAL_ONLY = [
@@ -136,6 +148,14 @@ MANUAL_ONLY = [
             "https://www.st.com/en/embedded-software/x-cube-cryptolib.html "
             "and extract it to STM32_Cryptographic/ "
             "at the crypto-benchmark repo root. See Setup.md."
+        ),
+    },
+    {
+        "name": "lean-hwbridge",
+        "note": (
+            "Serves the boards to benchmark.py (flash, reset, serial port). Set up the bench by hand, outside any "
+            "sandbox, from a commit you have reviewed: see "
+            "https://github.com/sebastien-riou/lean-hwbridge#set-up-the-bench-once-outside-any-sandbox"
         ),
     },
 ]

@@ -273,11 +273,17 @@ def process_hardware_platform(entry, protocol, version_mode, host_url_templates,
         record(name, "failed")
         return
 
-    helper = load_hw_platform_helper(entry["helper_module"])
-    # one firmware per software target: the callers of the board's core sets (see cores.py)
+    # one firmware per software target: the callers of the board's core sets (see cores.py). A lean-bsp board asks
+    # lean-bsp for its targets, so lean-bsp's own errors (LeanBspError, a RuntimeError) are warnings here too
     sys.path.insert(0, SCRIPT_DIR)
     import cores
-    sw_targets = list(dict.fromkeys(cores.caller(core_set) for core_set in helper.core_sets()))
+    try:
+        helper = load_hw_platform_helper(entry["helper_module"])
+        sw_targets = list(dict.fromkeys(cores.caller(core_set) for core_set in helper.core_sets()))
+    except (subprocess.CalledProcessError, OSError, RuntimeError) as e:
+        warn(f"{name}: {e}")
+        record(name, "failed")
+        return
     for swt in sw_targets:
         target_label = f"{name} ({swt})"
         try:
@@ -296,7 +302,7 @@ def process_hardware_platform(entry, protocol, version_mode, host_url_templates,
             if not dry_run:
                 subprocess.run(build["cmd"], cwd=cwd, check=True)
             record(target_label, "planned" if dry_run else "built")
-        except subprocess.CalledProcessError as e:
+        except (subprocess.CalledProcessError, OSError, RuntimeError) as e:
             warn(f"{target_label}: {e}")
             record(target_label, "failed")
 
@@ -317,11 +323,22 @@ def process_repo(name, entry, protocol, version_mode, host_url_templates, dry_ru
         clone_repo(name, entry, dest, protocol, version_mode, host_url_templates, dry_run)
         record(name, "cloned")
         run_build_steps(name, entry, dest, dry_run)
-    except subprocess.CalledProcessError as e:
+    except (subprocess.CalledProcessError, OSError) as e:  # OSError: a build tool that is not installed, e.g. pipx
         if required:
             raise
         warn(f"{name}: {e}")
         record(name, "failed")
+
+
+def setup_lean_bsp(entry, protocol, version_mode, host_url_templates, dry_run):
+    """lean-bsp, before the first hardware platform: cloned, and installed with pipx for benchmark.py (its build
+    step). This script's own firmware builds run it from the clone (`python3 -m leanbsp`), whatever is installed,
+    unless LBSP names another command."""
+    process_repo(entry["name"], entry, protocol, version_mode, host_url_templates, dry_run, required=False)
+    if "LBSP" not in os.environ:
+        os.environ["LBSP"] = f"{shlex.quote(sys.executable)} -m leanbsp"
+        clone = os.path.join(SIBLINGS_DIR, entry["name"])
+        os.environ["PYTHONPATH"] = os.pathsep.join(p for p in [clone, os.environ.get("PYTHONPATH")] if p)
 
 
 def print_summary(manual_only, level):
@@ -399,8 +416,12 @@ def main():
     else:
         plan = []
 
+    lean_bsp_done = False
     for category, entry in plan:
         if category == "hardware-platforms":
+            if not lean_bsp_done:
+                setup_lean_bsp(manifest["LEAN_BSP"], protocol, version_mode, host_url_templates, args.dry_run)
+                lean_bsp_done = True
             process_hardware_platform(entry, protocol, version_mode, host_url_templates, args.dry_run)
         else:
             process_repo(entry["name"], entry, protocol, version_mode, host_url_templates, args.dry_run, required=False)

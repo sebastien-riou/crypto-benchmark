@@ -23,7 +23,8 @@ run non-interactively (e.g. in CI).
 - `--level {minimal,full,custom}` — `minimal` clones/builds `lean-benchmark`
   + `dilithium-lowram` and builds+Renode-tests the baseline `OPEN_SOURCE`
   ML-DSA-44 demo. `full` additionally clones every add-on in
-  `setup_manifest.py` (other crypto libraries and hardware-platform repos).
+  `setup_manifest.py` (other crypto libraries, and the boards' lean-bsp BSPs
+  with lean-bsp itself).
   `custom` clones `lean-benchmark` plus only the add-ons you list with
   `--addons` — it does **not** build or Renode-test the `OPEN_SOURCE` demo,
   so `--test-renode` has no effect under `custom`.
@@ -56,10 +57,10 @@ names (`submodules`, e.g. `mupq` for `pqm4`) is not checked out. Only the named 
 
 For backward compatibility, `./initial-setup 0`/`./initial-setup 1` (the old
 positional-arg form) is still accepted as shorthand for `--test-renode`,
-since older checkouts of the hardware-platform sibling repos
+since older checkouts of the retired board repositories
 (`crypto-benchmark-rp2350`, `-stm32u5`, `-m5531`, up to their
 `crypto-benchmark-0.0.11` tag) have their own `initial-setup` that calls it
-that way. Their current versions point to this script instead.
+that way.
 
 ----
 **NOTE**

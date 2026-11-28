@@ -63,9 +63,9 @@ The boards are lean-bsp boards: `hardware-platforms/<bsp>.py` names the BSP, and
 2. has lean-bsp link it with the board glue ([app.toml](app.toml), [lean-bsp/](lean-bsp)), load it and start it, through lean-hwbridge (`lbsp build`, `load`, `run --detach`);
 3. collects the results from the board's serial port (`get-results`).
 
-It needs lean-bsp and the BSP cloned next to this repository (`../lean-bsp`, `../lean-bsp-<bsp>`), lean-bsp installed (`lbsp`), and lean-hwbridge (`hwbridge`) serving the board. `LBSP` and `HWBRIDGE` give other commands for them, e.g. `LBSP="python3 -m leanbsp"` with lean-bsp on `PYTHONPATH`. `HWBRIDGE_BOARD` names the board in lean-hwbridge, by default the BSP's name.
+It needs lean-bsp and the BSP cloned next to this repository (`../lean-bsp`, `../lean-bsp-<bsp>`), lean-bsp installed (`lbsp`), and lean-hwbridge (`hwbridge`) serving the board. `./initial-setup --addons=lean-bsp-<bsp>` (e.g. `lean-bsp-pico2`; `--level full` takes them all) clones lean-bsp and the BSP at the commits [setup_manifest.py](setup_manifest.py) pins, installs lean-bsp with pipx and builds a firmware per target. lean-hwbridge is set up by hand, outside any sandbox: see [its README](https://github.com/sebastien-riou/lean-hwbridge#set-up-the-bench-once-outside-any-sandbox). `LBSP` and `HWBRIDGE` give other commands for them, e.g. `LBSP="python3 -m leanbsp"` with lean-bsp on `PYTHONPATH`. `HWBRIDGE_BOARD` names the board in lean-hwbridge, by default the BSP's name.
 
-The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`), whose platforms stay in [hardware-platforms/legacy](hardware-platforms/legacy) until those repositories are retired.
+The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`); those repositories, `crypto-benchmark-stm32u5`, `-m5531` and `-rp2350`, are retired.
 
 You can view the results in terminal using:
 ````
@@ -131,8 +131,6 @@ With several cores:
 - The results are reported apart from those on one core, in `build/<core set>/` and in a CSV file named after the core set.
 
 On a lean-bsp board a benchmark runs on one core: sets of several cores wait for helper cores in lean-bsp, with the RAM of the helper cores in the reported footprint and cores that need an image of their own.
-The board repository's RP2350 platform ([hardware-platforms/legacy/rp2350.py](hardware-platforms/legacy/rp2350.py)) has `2xcortex-m33` and `2xrv32imcb`, which no supported library uses; there the library's glue starts the second core itself.
-
 ## External libraries
 An ML-DSA or ML-KEM library which shall not be part of this repository (e.g. not public) can be benchmarked from a folder `external-libs_git_ignore/<name>/` (`<name>` in lower case, git ignores that folder), containing:
 - `<name>.py`: the manifest used by `benchmark.py`, same interface as the files in `crypto-libraries`. Its `codename` is the `CRYPTO_LIB` value, i.e., `<name>` in upper case.
