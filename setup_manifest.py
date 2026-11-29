@@ -3,7 +3,7 @@ CORE = [
         "name": "lean-benchmark",
         "host": "github",
         "path": "sebastien-riou/lean-benchmark",
-        "default_tag": "v0.0.13",
+        "default_tag": "v0.0.14",
         "recurse_submodules": True,
         "build": ["./build-all-targets debug", "./build-all-targets minSizeRel"],
     },
@@ -104,7 +104,7 @@ ADDONS = {
             "name": "lean-bsp-nucleo-u5a5",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-nucleo-u5a5",
-            "commit": "1d7fcbb644400f27740fe2ce97105d7bfa608ec9",
+            "commit": "c27bc8721b1efa90be06b2c2c01db74962cee5b0",
             "helper_module": "nucleo-u5a5",
             "setup": None,
         },
@@ -120,7 +120,7 @@ ADDONS = {
             "name": "lean-bsp-pico2",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-pico2",
-            "commit": "4a4bc18c1d5437acc75bd3d2540fc744bf25c9f4",
+            "commit": "375f2afcdca43187d834dd21d259f43540f68eea",
             "helper_module": "pico2",
             "setup": ["./setup-pico-sdk"],  # idempotent: clones pico-sdk 2.2.0 next to it if missing
         },
@@ -133,7 +133,7 @@ LEAN_BSP = {
     "name": "lean-bsp",
     "host": "github",
     "path": "sebastien-riou/lean-bsp",
-    "commit": "9b101112642677f12543ed03819f3af7c77f774d",
+    "commit": "bbc1f8c3b2ee5fda869140fea7a3b2abfcf5ea78",
     "build": ["pipx install --editable ."],
 }
 
