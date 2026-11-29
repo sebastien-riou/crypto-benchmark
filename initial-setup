@@ -438,7 +438,7 @@ def main():
             # send. -DRAW_COM=1 is only for that case; real-hardware use
             # keeps the leancom default.
             raw_com = "1" if test_renode else "0"
-            subprocess.run(["./build-all-targets", "mldsa", "44", "OPEN_SOURCE", "small", "minSizeRel",
+            subprocess.run(["./build-all-targets", "mldsa", "44", "OPEN_SOURCE", "smallram", "minSizeRel",
                              f"-DRAW_COM={raw_com}"],
                             cwd=SCRIPT_DIR, check=True)
 
