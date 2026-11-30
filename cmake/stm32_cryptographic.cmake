@@ -12,7 +12,7 @@ MESSAGE("STM32_CRYPTO_LIB=" ${STM32_CRYPTO_LIB})
 # cmox_ll_init/cmox_ll_deInit: they switch on the CRC unit's clock of the STM32 family STM32PQC_FAMILY names, which
 # benchmark.py passes when it builds for a board. Without it, cmox_ll_init never returns (see common/stm32pqc_ll.c).
 # Compiled without LTO, so that an application's own definitions still take precedence over these weak ones.
-set(STM32PQC_FAMILIES U5)
+set(STM32PQC_FAMILIES U5 L5)
 target_sources(${LIB} PRIVATE ${CMAKE_SOURCE_DIR}/common/stm32pqc_ll.c)
 set_source_files_properties(${CMAKE_SOURCE_DIR}/common/stm32pqc_ll.c PROPERTIES COMPILE_OPTIONS -fno-lto)
 IF ( DEFINED STM32PQC_FAMILY AND NOT STM32PQC_FAMILY STREQUAL "" )

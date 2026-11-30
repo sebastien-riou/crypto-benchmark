@@ -109,6 +109,14 @@ ADDONS = {
             "setup": None,
         },
         {
+            "name": "lean-bsp-nucleo-l552",
+            "host": "github",
+            "path": "sebastien-riou/lean-bsp-nucleo-l552",
+            "commit": "889bf54fa703de78295175ae78fe107102aedf48",
+            "helper_module": "nucleo-l552",
+            "setup": None,
+        },
+        {
             "name": "lean-bsp-numaker-m5531",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-numaker-m5531",

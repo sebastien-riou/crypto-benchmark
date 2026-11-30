@@ -29,6 +29,7 @@ The figures are drawn by `plot_results.py` from the tables that `format_results.
 ## Current status
 - Boards, through lean-bsp ([Benchmarking on a board](#benchmarking-on-a-board)):
   - STMicroelectronics NUCLEO-U5A5ZJ-Q (STM32U5A5, Cortex-M33): `nucleo-u5a5`
+  - STMicroelectronics NUCLEO-L552ZE-Q (STM32L552, Cortex-M33): `nucleo-l552`
   - Nuvoton NuMaker-M5531 (M5531, Cortex-M55): `numaker-m5531`
   - Raspberry Pi Pico 2 (RP2350, Cortex-M33 and Hazard3): `pico2`
   - the CPUs Renode emulates
@@ -65,7 +66,7 @@ The boards are lean-bsp boards: `hardware-platforms/<bsp>.py` names the BSP, and
 
 It needs lean-bsp and the BSP cloned next to this repository (`../lean-bsp`, `../lean-bsp-<bsp>`), lean-bsp installed (`lbsp`), and lean-hwbridge (`hwbridge`) serving the board. `./initial-setup --addons=lean-bsp-<bsp>` (e.g. `lean-bsp-pico2`; `--level full` takes them all) clones lean-bsp and the BSP at the commits [setup_manifest.py](setup_manifest.py) pins, installs lean-bsp with pipx and builds a firmware per target. lean-hwbridge is set up by hand, outside any sandbox: see [its README](https://github.com/sebastien-riou/lean-hwbridge#set-up-the-bench-once-outside-any-sandbox). `LBSP` and `HWBRIDGE` give other commands for them, e.g. `LBSP="python3 -m leanbsp"` with lean-bsp on `PYTHONPATH`. `HWBRIDGE_BOARD` names the board in lean-hwbridge, by default the BSP's name.
 
-The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`); those repositories, `crypto-benchmark-stm32u5`, `-m5531` and `-rp2350`, are retired.
+The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `nucleo-l552`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`); those repositories, `crypto-benchmark-stm32u5`, `-m5531` and `-rp2350`, are retired.
 
 You can view the results in terminal using:
 ````

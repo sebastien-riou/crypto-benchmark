@@ -210,6 +210,11 @@ static void irq_restore(uint32_t saved) {
 #define CACHE_INFO 1
 static bool icache_enabled(void) { return *(volatile uint32_t *)0x40030400u & 1u; }
 static bool dcache_enabled(void) { return *(volatile uint32_t *)0x40031400u & 1u; }
+#elif defined(LEAN_BSP_MCU_IS_STM32L5)
+/* ST's ICACHE, CR.EN, at its non-secure address (the BSP runs with TrustZone off). The BSP enables it; the L5 has no
+ * data cache. */
+#define ICACHE_INFO 1
+static bool icache_enabled(void) { return *(volatile uint32_t *)0x40030400u & 1u; }
 #elif defined(LEAN_BSP_MCU_IS_M5531)
 /* the Cortex-M55's own caches: SCB->CCR.IC and .DC; crypto-benchmark-m5531 reported them */
 #define CACHE_INFO 1
@@ -283,6 +288,8 @@ int app_main(void) {
 #if defined(CACHE_INFO)
         "ICACHE", icache_enabled() ? "enabled" : "disabled",
         "DCACHE", dcache_enabled() ? "enabled" : "disabled",
+#elif defined(ICACHE_INFO)
+        "ICACHE", icache_enabled() ? "enabled" : "disabled",
 #endif
     };
     if (!cycle_counter_alive()) LBMK_println("WARNING: the cycle counter does not count, every figure will read 0");

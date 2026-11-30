@@ -19,6 +19,12 @@
 
 #define WOLFSSL_INDEX CAT(WOLFSSL_,GOAL)
 
+//the stack lean-benchmark paints to measure the stack use: wolfSSL keeps its buffers on the heap and uses at most
+//about 3 KiB of stack (every goal and parameter set), so the default 40 KiB is not needed. A smaller window leaves
+//room for the heap on a board with little RAM: on the NUCLEO-L552ZE-Q, where heap and stack share 192 KiB, the
+//`fast` heap of ML-DSA-65 and 87 grew into the 40 KiB window and the stack read as the whole window.
+#define DSA_MAX_STACK_SIZE (16*1024)
+
 //on Cortex-M the library is configured with wolfSSL's Thumb-2 assembly (for ML-DSA, only Keccak): this rejects a
 //build from before that, or for another CPU
 #if defined(__ARM_ARCH_PROFILE) && (__ARM_ARCH_PROFILE == 'M')

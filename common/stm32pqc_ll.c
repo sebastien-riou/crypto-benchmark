@@ -16,12 +16,18 @@
 #define LL_RCC_AHB1RSTR (*(volatile uint32_t *)0x46020C60u)
 #define LL_RCC_AHB1ENR  (*(volatile uint32_t *)0x46020C88u)
 #define LL_RCC_AHB1_CRC (1u << 12)
+#elif defined(STM32PQC_FAMILY_L5)
+//STM32L5: RCC at 0x40021000, its non-secure alias (TrustZone off or non-secure). The CRC unit is on AHB1, bit 12 of
+//both the reset register (CRCRST) and the clock enable register (CRCEN).
+#define LL_RCC_AHB1RSTR (*(volatile uint32_t *)0x40021028u)
+#define LL_RCC_AHB1ENR  (*(volatile uint32_t *)0x40021048u)
+#define LL_RCC_AHB1_CRC (1u << 12)
 #endif
 
 __attribute__((weak)) cmox_init_retval_t cmox_ll_init(void *pArg)
 {
   (void)pArg;
-#if defined(STM32PQC_FAMILY_U5)
+#if defined(LL_RCC_AHB1_CRC)
   //what __HAL_RCC_CRC_RELEASE_RESET() and __HAL_RCC_CRC_CLK_ENABLE() do
   LL_RCC_AHB1RSTR &= ~LL_RCC_AHB1_CRC;
   LL_RCC_AHB1ENR |= LL_RCC_AHB1_CRC;
