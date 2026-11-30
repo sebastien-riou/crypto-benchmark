@@ -24,6 +24,7 @@ Each column has its own scale.
 ![ML-KEM-768 on the STM32U5A5 (Cortex-M33, 160 MHz). For each library: decapsulation in milliseconds (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal smallram: pqm4 6.4 and 6.9, 3.2, 22; wolfssl 7.7 and 8.2, 13, 19. Goal smallcode: wolfssl 15.0 and 15.9, 14, 8.8. Goal balanced: wolfssl 7.8 and 8.3, 14, 15; stm32pqc 22.9 and 23.3, 5.6, 13. Goal fast: pqm4 6.3 and 6.7, 6.8, 25; wolfssl 7.4 and 7.9, 24, 22; mlkem-native 11.6 and 12.2, 19, 8.1.](results/stm32u5a5-20261125/mlkem768.svg)
 
 The other parameter sets, every operation, the split of the RAM, the versions of the libraries and how all this was measured are in [results/stm32u5a5-20261125](results/stm32u5a5-20261125/README.md). It updates wolfSSL, whose goals were redefined, in the round of 23 November ([results/stm32u5a5-20261123](results/stm32u5a5-20261123/README.md)).
+The same libraries, goals and parameter sets were measured on the smaller STM32L552 (NUCLEO-L552ZE-Q, Cortex-M33 at 110 MHz, 256 KiB of RAM) in [results/nucleo-l552-20261130](results/nucleo-l552-20261130/README.md): every configuration fits, and the same code takes 1 to 16 % fewer cycles than on the STM32U5A5, but 22 to 44 % more time.
 The figures are drawn by `plot_results.py` from the tables that `format_results.py` prints.
 
 ## Current status

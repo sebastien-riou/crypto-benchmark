@@ -1,0 +1,135 @@
+Performance on the test vectors of BTVG-MLKEM (in million cycles).
+Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)
+mlkem-native-fast    , 512 , key-exp , 0.682 , 0.683 , 0.744
+mlkem-native-fast    , 512 , encaps , 0.796 , 0.797 , 0.858
+mlkem-native-fast    , 512 , decaps , 1.008 , 1.010 , 1.070
+mlkem-native-fast    , 512 , decaps-reject , 1.008 , 1.010 , 1.070
+mlkem-native-fast    , 768 , key-exp , 1.113 , 1.116 , 1.191
+mlkem-native-fast    , 768 , encaps , 1.289 , 1.292 , 1.367
+mlkem-native-fast    , 768 , decaps , 1.577 , 1.580 , 1.656
+mlkem-native-fast    , 768 , decaps-reject , 1.577 , 1.580 , 1.656
+mlkem-native-fast    , 1024 , key-exp , 1.721 , 1.725 , 1.815
+mlkem-native-fast    , 1024 , encaps , 1.935 , 1.939 , 2.029
+mlkem-native-fast    , 1024 , decaps , 2.303 , 2.308 , 2.398
+mlkem-native-fast    , 1024 , decaps-reject , 2.303 , 2.308 , 2.398
+pqm4-fast            , 512 , key-exp , 0.481 , 0.483 , 0.535
+pqm4-fast            , 512 , encaps , 0.476 , 0.478 , 0.530
+pqm4-fast            , 512 , decaps , 0.593 , 0.595 , 0.647
+pqm4-fast            , 512 , decaps-reject , 0.593 , 0.595 , 0.647
+pqm4-fast            , 768 , key-exp , 0.780 , 0.782 , 0.848
+pqm4-fast            , 768 , encaps , 0.792 , 0.795 , 0.860
+pqm4-fast            , 768 , decaps , 0.956 , 0.959 , 1.024
+pqm4-fast            , 768 , decaps-reject , 0.956 , 0.959 , 1.024
+pqm4-fast            , 1024 , key-exp , 1.226 , 1.231 , 1.307
+pqm4-fast            , 1024 , encaps , 1.235 , 1.239 , 1.316
+pqm4-fast            , 1024 , decaps , 1.452 , 1.456 , 1.533
+pqm4-fast            , 1024 , decaps-reject , 1.452 , 1.456 , 1.533
+pqm4-smallram        , 512 , key-exp , 0.482 , 0.484 , 0.535
+pqm4-smallram        , 512 , encaps , 0.481 , 0.483 , 0.534
+pqm4-smallram        , 512 , decaps , 0.600 , 0.601 , 0.653
+pqm4-smallram        , 512 , decaps-reject , 0.600 , 0.601 , 0.653
+pqm4-smallram        , 768 , key-exp , 0.784 , 0.787 , 0.851
+pqm4-smallram        , 768 , encaps , 0.803 , 0.805 , 0.869
+pqm4-smallram        , 768 , decaps , 0.970 , 0.973 , 1.037
+pqm4-smallram        , 768 , decaps-reject , 0.970 , 0.973 , 1.037
+pqm4-smallram        , 1024 , key-exp , 1.235 , 1.239 , 1.315
+pqm4-smallram        , 1024 , encaps , 1.254 , 1.259 , 1.334
+pqm4-smallram        , 1024 , decaps , 1.475 , 1.479 , 1.555
+pqm4-smallram        , 1024 , decaps-reject , 1.475 , 1.479 , 1.555
+stm32pqc-balanced    , 512 , key-exp , 0.654 , 0.656 , 0.706
+stm32pqc-balanced    , 512 , encaps , 2.087 , 2.088 , 2.139
+stm32pqc-balanced    , 512 , decaps , 2.418 , 2.419 , 2.470
+stm32pqc-balanced    , 512 , decaps-reject , 2.418 , 2.419 , 2.470
+stm32pqc-balanced    , 768 , key-exp , 1.071 , 1.073 , 1.136
+stm32pqc-balanced    , 768 , encaps , 2.998 , 3.001 , 3.064
+stm32pqc-balanced    , 768 , decaps , 3.453 , 3.455 , 3.518
+stm32pqc-balanced    , 768 , decaps-reject , 3.453 , 3.455 , 3.518
+stm32pqc-balanced    , 1024 , key-exp , 1.687 , 1.690 , 1.765
+stm32pqc-balanced    , 1024 , encaps , 4.091 , 4.094 , 4.169
+stm32pqc-balanced    , 1024 , decaps , 4.684 , 4.687 , 4.762
+stm32pqc-balanced    , 1024 , decaps-reject , 4.684 , 4.687 , 4.762
+wolfssl-balanced     , 512 , key-exp , 0.559 , 0.561 , 0.620
+wolfssl-balanced     , 512 , encaps , 0.597 , 0.598 , 0.658
+wolfssl-balanced     , 512 , decaps , 0.769 , 0.770 , 0.830
+wolfssl-balanced     , 512 , decaps-reject , 0.769 , 0.770 , 0.830
+wolfssl-balanced     , 768 , key-exp , 0.919 , 0.921 , 0.995
+wolfssl-balanced     , 768 , encaps , 0.975 , 0.977 , 1.051
+wolfssl-balanced     , 768 , decaps , 1.212 , 1.214 , 1.288
+wolfssl-balanced     , 768 , decaps-reject , 1.212 , 1.214 , 1.288
+wolfssl-balanced     , 1024 , key-exp , 1.423 , 1.427 , 1.515
+wolfssl-balanced     , 1024 , encaps , 1.492 , 1.496 , 1.584
+wolfssl-balanced     , 1024 , decaps , 1.798 , 1.801 , 1.889
+wolfssl-balanced     , 1024 , decaps-reject , 1.798 , 1.801 , 1.889
+wolfssl-fast         , 512 , key-exp , 0.562 , 0.563 , 0.623
+wolfssl-fast         , 512 , encaps , 0.574 , 0.575 , 0.635
+wolfssl-fast         , 512 , decaps , 0.740 , 0.741 , 0.800
+wolfssl-fast         , 512 , decaps-reject , 0.740 , 0.741 , 0.800
+wolfssl-fast         , 768 , key-exp , 0.889 , 0.891 , 0.965
+wolfssl-fast         , 768 , encaps , 0.932 , 0.934 , 1.009
+wolfssl-fast         , 768 , decaps , 1.163 , 1.165 , 1.239
+wolfssl-fast         , 768 , decaps-reject , 1.163 , 1.165 , 1.239
+wolfssl-fast         , 1024 , key-exp , 1.383 , 1.386 , 1.474
+wolfssl-fast         , 1024 , encaps , 1.430 , 1.434 , 1.522
+wolfssl-fast         , 1024 , decaps , 1.731 , 1.734 , 1.822
+wolfssl-fast         , 1024 , decaps-reject , 1.731 , 1.734 , 1.822
+wolfssl-smallcode    , 512 , key-exp , 0.988 , 0.990 , 1.100
+wolfssl-smallcode    , 512 , encaps , 1.065 , 1.067 , 1.177
+wolfssl-smallcode    , 512 , decaps , 1.379 , 1.381 , 1.491
+wolfssl-smallcode    , 512 , decaps-reject , 1.379 , 1.381 , 1.491
+wolfssl-smallcode    , 768 , key-exp , 1.617 , 1.621 , 1.757
+wolfssl-smallcode    , 768 , encaps , 1.752 , 1.756 , 1.892
+wolfssl-smallcode    , 768 , decaps , 2.191 , 2.195 , 2.331
+wolfssl-smallcode    , 768 , decaps-reject , 2.191 , 2.195 , 2.331
+wolfssl-smallcode    , 1024 , key-exp , 2.532 , 2.538 , 2.700
+wolfssl-smallcode    , 1024 , encaps , 2.693 , 2.699 , 2.861
+wolfssl-smallcode    , 1024 , decaps , 3.260 , 3.266 , 3.428
+wolfssl-smallcode    , 1024 , decaps-reject , 3.260 , 3.266 , 3.428
+wolfssl-smallram     , 512 , key-exp , 0.559 , 0.560 , 0.620
+wolfssl-smallram     , 512 , encaps , 0.593 , 0.594 , 0.653
+wolfssl-smallram     , 512 , decaps , 0.764 , 0.765 , 0.825
+wolfssl-smallram     , 512 , decaps-reject , 0.764 , 0.765 , 0.825
+wolfssl-smallram     , 768 , key-exp , 0.918 , 0.920 , 0.994
+wolfssl-smallram     , 768 , encaps , 0.972 , 0.974 , 1.048
+wolfssl-smallram     , 768 , decaps , 1.210 , 1.212 , 1.286
+wolfssl-smallram     , 768 , decaps-reject , 1.210 , 1.212 , 1.286
+wolfssl-smallram     , 1024 , key-exp , 1.422 , 1.426 , 1.514
+wolfssl-smallram     , 1024 , encaps , 1.492 , 1.496 , 1.584
+wolfssl-smallram     , 1024 , decaps , 1.801 , 1.804 , 1.892
+wolfssl-smallram     , 1024 , decaps-reject , 1.801 , 1.804 , 1.892
+(a): Minimum on the best case: no extra SHAKE128 block for the matrix A and few SampleNTT iterations.
+(b): Mean over the average set: keys with the long term average cost of the matrix A.
+(c): Maximum on the worst cases: the most extra SHAKE128 blocks for the matrix A.
+Test vectors of BTVG-MLKEM (https://github.com/sebastien-riou/BTVG-MLKEM):
+ML-KEM-512: mlkem512-n32-h2F3BDE49; best case probability 2^-28.18; worst case 4 extra blocks (tier 1 probability 2^-27.63).
+ML-KEM-768: mlkem768-n42-h523BACDC; best case probability 2^-28.12; worst case 5 extra blocks (tier 1 probability 2^-27.60).
+ML-KEM-1024: mlkem1024-n17-hFD044788; best case probability 2^-28.37; worst case 6 extra blocks (tier 1 probability 2^-28.58).
+decaps-reject: decapsulation of an invalid ciphertext (implicit rejection).
+Library revision: mlkem-native def37022; pqm4 0dd10ee5; stm32pqc ?; wolfssl a240b14d.
+
+Memory footprint for all benchmarked operations (in KiB).
+Implementation,Level,Stack,Heap,Static RAM,Flash
+mlkem-native-fast    , 1024 , 26.25 ,  0.00 ,  0.00 ,  8.41 
+mlkem-native-fast    , 512 , 13.15 ,  0.00 ,  0.00 ,  8.29 
+mlkem-native-fast    , 768 , 19.23 ,  0.00 ,  0.00 ,  8.07 
+pqm4-fast            , 1024 ,  7.78 ,  0.00 ,  0.01 , 25.10 
+pqm4-fast            , 512 ,  5.63 ,  0.00 ,  0.01 , 24.53 
+pqm4-fast            , 768 ,  6.64 ,  0.00 ,  0.01 , 24.76 
+pqm4-smallram        , 1024 ,  3.79 ,  0.00 ,  0.01 , 22.59 
+pqm4-smallram        , 512 ,  2.75 ,  0.00 ,  0.01 , 21.73 
+pqm4-smallram        , 768 ,  3.12 ,  0.00 ,  0.01 , 21.62 
+stm32pqc-balanced    , 1024 ,  6.46 ,  0.00 ,  0.03 , 13.76 
+stm32pqc-balanced    , 512 ,  4.68 ,  0.00 ,  0.03 , 13.53 
+stm32pqc-balanced    , 768 ,  5.49 ,  0.00 ,  0.03 , 13.53 
+wolfssl-balanced     , 1024 ,  8.73 ,  0.00 ,  4.98 , 15.20 
+wolfssl-balanced     , 512 ,  8.73 ,  0.00 ,  4.98 , 15.18 
+wolfssl-balanced     , 768 ,  8.73 ,  0.00 ,  4.98 , 15.20 
+wolfssl-fast         , 1024 ,  1.13 , 17.03 ,  6.06 , 21.65 
+wolfssl-fast         , 512 ,  1.13 ,  7.25 ,  6.06 , 21.63 
+wolfssl-fast         , 768 ,  1.13 , 11.56 ,  6.06 , 21.64 
+wolfssl-smallcode    , 1024 ,  8.59 ,  0.00 ,  4.98 ,  8.78 
+wolfssl-smallcode    , 512 ,  8.59 ,  0.00 ,  4.98 ,  8.76 
+wolfssl-smallcode    , 768 ,  8.59 ,  0.00 ,  4.98 ,  8.77 
+wolfssl-smallram     , 1024 ,  1.20 ,  7.53 ,  6.06 , 18.62 
+wolfssl-smallram     , 512 ,  1.20 ,  3.75 ,  6.06 , 18.60 
+wolfssl-smallram     , 768 ,  1.20 ,  5.56 ,  6.06 , 18.61 
+
