@@ -258,7 +258,9 @@ git diff --stat results/stm32u5a5-20261125
 - A run that fails on the board is tried again twice, the board power cycled through lean-hwbridge before each new
   try. With `--keep-going`, a run that still fails is left out and listed at the end.
 - `git diff` shows how the reproduction differs from this page's files. The flash of a library can differ by a few
-  bytes: it is measured against a firmware without library, which holds the version string of the harness.
+  bytes: it is measured against a firmware without library, which holds the version string of the harness. The
+  tables' note "Library revision" gives stm32pqc's version (V5.0.0) where this folder's tables say `?`: crypto-benchmark
+  did not record the version of that package yet.
 - `--dry-run` lists the runs without making them; `--tables-only` rebuilds the tables and the figures from
   `results/stm32u5a5-20261125/data`.
 - Use a commit of crypto-benchmark that has `--out`: it came after the measures, and replaced the script that

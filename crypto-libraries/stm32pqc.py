@@ -40,5 +40,34 @@ class Stm32pqc:
         self.sw_target = sw_target
         return None
 
+    def revision(self):
+        """The firmware's lib_rev field (goals.py lib_rev): the package is not a git repository, so the version of
+        the package, as its release notes give it ("V5.0.0 / <date>", the newest release first), e.g. "V5.0.0".
+        "+" appended when a library file differs from the package's own lib/SHA1SUM (changed, replaced or
+        missing), as for a git repository with local changes. "?" without the package or its release notes."""
+        import hashlib, os, re
+        # goals.py of the repository's root, which is in the path of every script that loads a manifest
+        import goals as goals_module
+        root = os.path.join(goals_module.ROOT, self.path)
+        try:
+            with open(os.path.join(root, 'Release_Notes.html'), encoding='utf-8', errors='replace') as f:
+                newest = re.search(r'\bV(\d+\.\d+\.\d+)\s*/', f.read())
+        except OSError:
+            return '?'
+        if newest is None:
+            return '?'
+        rev = 'V' + newest.group(1)
+        lib = os.path.join(root, 'lib')
+        try:
+            with open(os.path.join(lib, 'SHA1SUM')) as f:
+                sums = [line.split() for line in f if line.strip()]
+            for digest, name in sums:
+                with open(os.path.join(lib, name.lstrip('*')), 'rb') as a:
+                    if hashlib.sha1(a.read()).hexdigest() != digest.lower():
+                        return rev + '+'
+        except (OSError, ValueError):
+            return rev + '+'
+        return rev
+
     
 helper = Stm32pqc()
