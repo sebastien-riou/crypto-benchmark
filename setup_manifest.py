@@ -120,7 +120,7 @@ ADDONS = {
             "name": "lean-bsp-pico2",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-pico2",
-            "commit": "375f2afcdca43187d834dd21d259f43540f68eea",
+            "commit": "675769503fe44cd70b5971fdad2f6f6fae1bbc0b",
             "helper_module": "pico2",
             "setup": ["./setup-pico-sdk"],  # idempotent: clones pico-sdk 2.2.0 next to it if missing
         },
@@ -133,7 +133,7 @@ LEAN_BSP = {
     "name": "lean-bsp",
     "host": "github",
     "path": "sebastien-riou/lean-bsp",
-    "commit": "bbc1f8c3b2ee5fda869140fea7a3b2abfcf5ea78",
+    "commit": "ac2a4a3d15bfdbabb71b7ebaf645394e08d21a02",
     "build": ["pipx install --editable ."],
 }
 

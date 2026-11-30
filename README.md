@@ -130,7 +130,7 @@ With several cores:
 - A library must declare that it can use the set (`supports_cores(cores, algo)` in its manifest). A library that uses one core has the same results on a larger set as on its first core alone: it is not benchmarked again.
 - The results are reported apart from those on one core, in `build/<core set>/` and in a CSV file named after the core set.
 
-On a lean-bsp board a benchmark runs on one core: sets of several cores wait for helper cores in lean-bsp, with the RAM of the helper cores in the reported footprint and cores that need an image of their own.
+On a lean-bsp board, the sets of several cores are those of lean-bsp's helper cores (contract 1.6): the other cores of the caller's CPU that the BSP offers, e.g. `cortex-m33` and `2xcortex-m33` on `pico2`, likewise `rv32imcb` and `2xrv32imcb`. The library starts them through the board glue, `CB_helper_start` in [common/lbmk_helpers.h](common/lbmk_helpers.h), on stacks of its own: static, they count in the reported footprint. Cores of another CPU, which need an image of their own, are not supported yet.
 ## External libraries
 An ML-DSA or ML-KEM library which shall not be part of this repository (e.g. not public) can be benchmarked from a folder `external-libs_git_ignore/<name>/` (`<name>` in lower case, git ignores that folder), containing:
 - `<name>.py`: the manifest used by `benchmark.py`, same interface as the files in `crypto-libraries`. Its `codename` is the `CRYPTO_LIB` value, i.e., `<name>` in upper case.

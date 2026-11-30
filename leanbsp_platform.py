@@ -8,7 +8,7 @@ several targets (pico2-cortex-m33, pico2-rv32imcb).
 
 benchmark.py builds the archive of a configuration with buildit, as for a run without a board; lean-bsp then links
 it with the board glue (app.toml, lean-bsp/), loads it and starts it, through lean-hwbridge:
-    lbsp build --app . --bsp <bsp> --target <target> --define CB_HW_PLATFORM="<name>"
+    lbsp build --app . --bsp <bsp> --target <target> --define CB_HW_PLATFORM="<name>" [--define CB_HELPERS=<n>]
     lbsp load ...
     lbsp run --detach ...
 The firmware waits for the host's handshake, which get-results then makes on hwbridge:<board>.
@@ -18,7 +18,9 @@ PYTHONPATH). lean-hwbridge is `hwbridge`, or the command in HWBRIDGE; the board 
 by default the BSP's name.
 
 From `lbsp capabilities --json`:
-- the core sets: one per target, its CPU, one core per benchmark;
+- the core sets: per target, its CPU alone, then with its helper cores (contract 1.6, `helpers`): cortex-m33 and
+  2xcortex-m33 for a target with one helper. In a firmware for a set of several cores, the glue starts the helpers
+  for the library (CB_HELPERS, the set's number of helpers: CB_helper_start);
 - the STM32 family, for a library that sets the chip up itself (STM32PQC's CRC clock): from the MCU's families;
 - the flags and the compiler a target is built with. The archive must be built with them, LTO objects linking only
   with the GCC that wrote them. buildit builds with crypto-benchmark's target/<cpu>.cmake and the compiler of PATH,
@@ -103,8 +105,10 @@ class LeanBspPlatform:
                                f'so put the same compiler first in PATH (and CROSS_COMPILE, if set, to it)')
 
     def core_sets(self):
-        # the core sets a benchmark can use, the caller first (see "Core sets" in README.md): one core
-        return [t['cpu'] for t in self._targets()]
+        # the core sets a benchmark can use, the caller first (see "Core sets" in README.md): per target, its CPU
+        # alone, then with 1 to all of its helpers, which are cores of the same CPU
+        return [t['cpu'] if n == 1 else f'{n}x{t["cpu"]}'
+                for t in self._targets() for n in range(1, 2 + t.get('helpers', 0))]
 
     def _target(self, sw_target):
         for t in self._targets():
@@ -114,7 +118,7 @@ class LeanBspPlatform:
 
     def platform_name(self, sw_target):
         """The name the results carry, which the firmware reports (benchmark.py computes the same)."""
-        return self.bsp if len(self.core_sets()) == 1 else f'{self.bsp}-{sw_target}'
+        return self.bsp if len(self._targets()) == 1 else f'{self.bsp}-{sw_target}'
 
     @property
     def stm32_family(self):
@@ -129,12 +133,15 @@ class LeanBspPlatform:
     def _where(self, sw_target):
         return ['--app', self.path, '--bsp', self.bsp, '--target', self._target(sw_target)['name']]
 
-    def build_cmd(self, sw_target):
+    def build_cmd(self, sw_target, core_set=None):
         self._check_compiler(self._target(sw_target))
         self.sw_target = sw_target
         name = self.platform_name(sw_target)
+        # a core set of several cores: the glue's helper code, for that many helpers (one-core firmwares go without)
+        helpers = cores.count(core_set) - 1 if core_set else 0
+        extra = ['--define', f'CB_HELPERS={helpers}'] if helpers else []
         # CB_LBSP_DEFINES: more definitions for the glue, "K=V K2=V2" (experiments: lean-bsp/crypto_benchmark_lean_bsp.c)
-        extra = [a for d in shlex.split(os.environ.get('CB_LBSP_DEFINES', '')) for a in ('--define', d)]
+        extra += [a for d in shlex.split(os.environ.get('CB_LBSP_DEFINES', '')) for a in ('--define', d)]
         return {
             'cmd': self.lbsp('build', *self._where(sw_target), '--define', f'CB_HW_PLATFORM="{name}"', *extra)
         }

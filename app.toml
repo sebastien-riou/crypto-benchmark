@@ -4,7 +4,8 @@
 #   lbsp build-load-run --bsp nucleo-u5a5 --define 'CB_HW_PLATFORM="nucleo-u5a5"'
 [app]
 name = "crypto-benchmark"
-lean_bsp_contract_version = "1.5"    # 1.4's heap count, 1.5's part numbers (the glue's cache info)
+lean_bsp_contract_version = "1.5"    # 1.4's heap count, 1.5's part numbers (the glue's cache info); 1.6's helper
+                                     # cores where the BSP offers them (LEAN_BSP_HELPERS), so 1.5 BSPs still serve it
 version = "0.1.0"                    # of this manifest and the glue
 default_bsp = "nucleo-u5a5"
 
@@ -18,7 +19,8 @@ heap_usage = true                    # the heap figures
 [app.sources]
 # the board glue: lean-benchmark's hooks on the contract, and app_main
 files = ["lean-bsp/crypto_benchmark_lean_bsp.c"]
-include_dirs = ["target/ext/liblean-benchmark/include"]  # lean-benchmark.h, linked by link_ext.py
+include_dirs = ["target/ext/liblean-benchmark/include",  # lean-benchmark.h, linked by link_ext.py
+                "common"]                               # lbmk_helpers.h
 defines = []
 
 [app.build]

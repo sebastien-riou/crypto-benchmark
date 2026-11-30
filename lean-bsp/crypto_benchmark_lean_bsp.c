@@ -13,7 +13,9 @@
  *    Pico 2's lets interrupts in for the duration of each call, its USB serial port moving bytes only from the USB
  *    interrupt (as crypto-benchmark-rp2350 did);
  *  - the info fields: the platform name (CB_HW_PLATFORM, which benchmark.py passes with `lbsp build --define`), the
- *    clock, and the cache state where the old firmware reported it.
+ *    clock, and the cache state where the old firmware reported it;
+ *  - a library benchmarked on several cores starts its helpers with CB_helper_start (common/lbmk_helpers.h): here,
+ *    lean-bsp's helper cores (contract 1.6), in a firmware for a set of several cores only (CB_HELPERS).
  * printf is not used: the BSP sends it to UART 0 as it is, and after the handshake every byte on UART 0 must be
  * lean-com framed. LBMK_println frames it.
  *
@@ -26,6 +28,7 @@
 #include <stdio.h>
 
 #include "bsp_api.h"
+#include "lbmk_helpers.h"
 #include "lean-benchmark.h"
 
 #ifndef CB_HW_PLATFORM
@@ -141,6 +144,35 @@ uint64_t LBMK_get_heap_usage() { return (uint64_t)cb_pmu_ev[1] << 32 | cb_pmu_ev
 uint64_t LBMK_get_heap_usage() {
     const size_t used = bsp_heap_usage();
     return used == SIZE_MAX ? UINT64_MAX : used;  /* unknown: common/lbmk_heap.c's UINT64_MAX */
+}
+#endif
+
+/* ---- helper cores (common/lbmk_helpers.h) ----
+ * CB_HELPERS, the number of helpers of the core set, is defined for a firmware of several cores only (benchmark.py
+ * passes it with `lbsp build --define`, leanbsp_platform.py): a one-core firmware stays without this code, and without
+ * the BSP's that it would call. The library's entry and its argument reach the helper through app_helper_main's
+ * context: one job per helper, written before its start (bsp_helper_start makes it visible to the helper). */
+
+#if defined(CB_HELPERS)
+#if !defined(LEAN_BSP_HELPERS) || CB_HELPERS > LEAN_BSP_HELPERS
+#error "CB_HELPERS: the core set has more helpers than the BSP's target offers (LEAN_BSP_HELPERS)"
+#endif
+struct cb_helper_job {
+    void (*entry)(void *arg);
+    void *arg;
+};
+static struct cb_helper_job cb_helper_jobs[CB_HELPERS];
+
+void app_helper_main(unsigned helper, void *ctx) {
+    (void)helper;
+    const struct cb_helper_job *job = ctx;
+    job->entry(job->arg);
+}
+
+bool CB_helper_start(unsigned helper, void (*entry)(void *arg), void *arg, void *stack, size_t stack_bytes) {
+    if (helper < 1 || helper > CB_HELPERS || entry == NULL || bsp_helper_busy(helper)) return false;
+    cb_helper_jobs[helper - 1] = (struct cb_helper_job){entry, arg};
+    return bsp_helper_start(helper, stack, stack_bytes, &cb_helper_jobs[helper - 1]);
 }
 #endif
 

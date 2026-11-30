@@ -592,7 +592,7 @@ if __name__ == '__main__':
                             out,res = tool(None, './buildit',f'on/{swt}',algo,pset_code,lib_codename,*build_params,*lib_build_params,*buildit_options)
                             
                             logging.info('build firmware')
-                            process_cmd(hwp.build_cmd(swt),hwp_path)
+                            process_cmd(call_accepted(hwp.build_cmd, swt, core_set=core_set),hwp_path)
 
                             logging.info('load firmware')
                             load_cmd = hwp.load_cmd(swt)
