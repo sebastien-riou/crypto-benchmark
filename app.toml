@@ -13,7 +13,9 @@ default_bsp = "nucleo-u5a5"
 uart = true                          # lean-benchmark's channel to the host
 cpu_cycle_counter = true             # the figures
 cpu_frequency = true                 # the info fields
-cache_clear = true                   # every measured run starts from the same cache state
+# not required: cache_clear, which every measured run uses to start from the same cache state. The PolarFire SoC's
+# U54 (lean-bsp-mpfs-disco-kit) cannot invalidate its data cache: for a target without the primitive,
+# leanbsp_platform.py defines CB_NO_CACHE_CLEAR, and the results carry cache_clear=icache-only (warm data cache).
 heap_usage = true                    # the heap figures
 
 [app.sources]

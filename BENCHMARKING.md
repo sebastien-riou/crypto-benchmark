@@ -16,7 +16,9 @@ The boards are lean-bsp boards: `hardware-platforms/<bsp>.py` names the BSP, and
 
 It needs lean-bsp and the BSP cloned next to this repository (`../lean-bsp`, `../lean-bsp-<bsp>`), lean-bsp installed (`lbsp`), and lean-hwbridge (`hwbridge`) serving the board. `./initial-setup --addons=lean-bsp-<bsp>` (e.g. `lean-bsp-pico2`; `--level full` takes them all) clones lean-bsp and the BSP at the commits [setup_manifest.py](setup_manifest.py) pins, installs lean-bsp with pipx and builds a firmware per target. lean-hwbridge is set up by hand, outside any sandbox: see [its README](https://github.com/sebastien-riou/lean-hwbridge#set-up-the-bench-once-outside-any-sandbox). `LBSP` and `HWBRIDGE` give other commands for them, e.g. `LBSP="python3 -m leanbsp"` with lean-bsp on `PYTHONPATH`. `HWBRIDGE_BOARD` names the board in lean-hwbridge, by default the BSP's name.
 
-The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `nucleo-l552`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`); those repositories, `crypto-benchmark-stm32u5`, `-m5531` and `-rp2350`, are retired.
+The results carry the BSP's name, followed by the target's for a BSP of several targets: `nucleo-u5a5`, `nucleo-l552`, `numaker-m5531`, `pico2-cortex-m33`, `pico2-rv32imcb`, `mpfs-disco-kit-rv64imac`, `mpfs-disco-kit-rv64gc`. The rounds taken before the move to lean-bsp carry the names of the board repositories they were taken with (`stm32u5`, `m5531`, `rp2350-cortex-m33`, `rp2350-rv32imcb`); those repositories, `crypto-benchmark-stm32u5`, `-m5531` and `-rp2350`, are retired.
+
+The PolarFire SoC Discovery Kit's firmware answers 5 to 10 s after each reset, while the BSP trains the DDR: give `benchmark.py` `--sync-timeout 30`, as the default 3 s are too short. Its U54 cannot invalidate its data cache, so its results are measured with a warm data cache and carry the info field `cache_clear=icache-only`.
 
 You can view the results in terminal using:
 ````

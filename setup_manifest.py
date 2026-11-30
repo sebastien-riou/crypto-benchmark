@@ -3,7 +3,7 @@ CORE = [
         "name": "lean-benchmark",
         "host": "github",
         "path": "sebastien-riou/lean-benchmark",
-        "default_tag": "v0.0.14",
+        "default_tag": "v0.0.15",
         "recurse_submodules": True,
         "build": ["./build-all-targets debug", "./build-all-targets minSizeRel"],
     },
@@ -132,6 +132,14 @@ ADDONS = {
             "helper_module": "pico2",
             "setup": ["./setup-pico-sdk"],  # idempotent: clones pico-sdk 2.2.0 next to it if missing
         },
+        {
+            "name": "lean-bsp-mpfs-disco-kit",
+            "host": "github",
+            "path": "sebastien-riou/lean-bsp-mpfs-disco-kit",
+            "commit": "ea0821ba3d9ea8383fae855dfa301c01b6c9ded4",
+            "helper_module": "mpfs-disco-kit",
+            "setup": None,
+        },
     ],
 }
 
@@ -141,7 +149,7 @@ LEAN_BSP = {
     "name": "lean-bsp",
     "host": "github",
     "path": "sebastien-riou/lean-bsp",
-    "commit": "ac2a4a3d15bfdbabb71b7ebaf645394e08d21a02",
+    "commit": "887f84dd3e1e3ee46945dc10e5b75ab8477133a3",
     "build": ["pipx install --editable ."],
 }
 

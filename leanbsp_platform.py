@@ -141,6 +141,11 @@ class LeanBspPlatform:
         # a core set of several cores: the glue's helper code, for that many helpers (one-core firmwares go without)
         helpers = cores.count(core_set) - 1 if core_set else 0
         extra = ['--define', f'CB_HELPERS={helpers}'] if helpers else []
+        # a target that cannot clear its caches (the PolarFire's U54: its data cache): the results say so (app.toml)
+        if not self._target(sw_target).get('primitives', {}).get('cache_clear', True):
+            logging.warning(f'{self.bsp} {sw_target}: the BSP cannot clear the data cache, the figures are measured '
+                            f'with a warm data cache (info field cache_clear=icache-only)')
+            extra += ['--define', 'CB_NO_CACHE_CLEAR=1']
         # CB_LBSP_DEFINES: more definitions for the glue, "K=V K2=V2" (experiments: lean-bsp/crypto_benchmark_lean_bsp.c)
         extra += [a for d in shlex.split(os.environ.get('CB_LBSP_DEFINES', '')) for a in ('--define', d)]
         return {

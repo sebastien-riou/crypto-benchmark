@@ -291,6 +291,11 @@ int app_main(void) {
 #elif defined(ICACHE_INFO)
         "ICACHE", icache_enabled() ? "enabled" : "disabled",
 #endif
+#if defined(CB_NO_CACHE_CLEAR)
+        /* bsp_clear_caches cannot invalidate the data cache here (the PolarFire's U54, app.toml): the figures are
+           measured with a warm data cache, only the instruction cache is cleared (fence.i) */
+        "cache_clear", "icache-only",
+#endif
     };
     if (!cycle_counter_alive()) LBMK_println("WARNING: the cycle counter does not count, every figure will read 0");
 #if defined(CB_LAYOUT_PAD)
