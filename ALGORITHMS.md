@@ -20,7 +20,7 @@ For every operation:
   recorded.
 
 The static RAM and the flash a library adds are measured from the firmware: see
-[Benchmark memory footprints](README.md#benchmark-memory-footprints).
+[Benchmark memory footprints](MEASURES.md#benchmark-memory-footprints).
 
 ## ML-DSA
 
@@ -40,7 +40,7 @@ The static RAM and the flash a library adds are measured from the firmware: see
   messages.
 - **Prepared keys:** a library that can prepare a key once (expand the matrix, transform the key vectors) and sign
   or verify with it many times is also benchmarked that way: `sk-prepare`, `pk-prepare`, `sign-prepared`,
-  `verify-prepared`. How a library declares it: see [External libraries](README.md#external-libraries).
+  `verify-prepared`. How a library declares it: see [External libraries](EXTERNAL_LIBRARIES.md).
 - **Reported by `format_results.py`:** for each operation, the minimum, the average and the maximum over the
   messages and the trials. For `sign`, the maximum is the slowest message.
 

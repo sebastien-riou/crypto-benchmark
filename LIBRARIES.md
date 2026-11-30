@@ -2,7 +2,7 @@
 
 The cryptographic libraries crypto-benchmark integrates, with their goals and what each goal selects.
 A goal says what a configuration of a library is for (least RAM, least flash, fastest...): see
-[Optimization goals](README.md#optimization-goals). The algorithms and how they are benchmarked are in
+[Optimization goals](GOALS.md). The algorithms and how they are benchmarked are in
 [ALGORITHMS.md](ALGORITHMS.md).
 
 | Library | `--lib` | `CRYPTO_LIB` | ML-DSA goals | ML-KEM goals | Other algorithms | Software targets |
@@ -19,7 +19,7 @@ A goal says what a configuration of a library is for (least RAM, least flash, fa
 The `--lib` name is the manifest in [crypto-libraries](crypto-libraries) (for `benchmark.py`), `CRYPTO_LIB` the
 value `buildit` and CMake take. `python3 goals.py list` prints the goals and options of every library.
 Libraries that are not part of this repository can be added too: see
-[External libraries](README.md#external-libraries).
+[External libraries](EXTERNAL_LIBRARIES.md).
 
 ML-KEM requires the input checks of FIPS 203 in every implementation (see [ML-KEM](ALGORITHMS.md#ml-kem)): each
 section below says who does them, the library or its wrapper (`impl_*.h`).
@@ -172,7 +172,7 @@ libraries have the same code (checked on 2026-11-26 for every goal on Cortex-M33
 What the goals give on the STM32U5A5 (Cortex-M33, [round of 2026-11-25](results/stm32u5a5-20261125/README.md)), for
 ML-DSA-87 and ML-KEM-768: time in
 million cycles (the signature's is the average), sizes in KiB. Flash and static RAM are from the firmware (as in
-[Benchmark memory footprints](README.md#benchmark-memory-footprints)), the stack as measured, and the heap column
+[Benchmark memory footprints](MEASURES.md#benchmark-memory-footprints)), the stack as measured, and the heap column
 gives the largest block the library allocates, from the source (the harness reports the growth of the heap area,
 which adds up the blocks of key generation and signature: 50 KiB for `smallram`, 197 for `fast`).
 

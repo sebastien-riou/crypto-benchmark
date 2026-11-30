@@ -1,6 +1,6 @@
 # ML-DSA and ML-KEM on the STM32U5A5, November 2026, second round
 
-Five libraries, every [optimization goal](../../README.md#optimization-goals) each of them has, and every parameter
+Five libraries, every [optimization goal](../../GOALS.md) each of them has, and every parameter
 set of ML-DSA and ML-KEM, measured with crypto-benchmark.
 This round updates the [round of 23 November](../stm32u5a5-20261123/README.md) for wolfSSL, whose goals were
 redefined (see [What changed](#what-changed-since-the-round-of-23-november)). wolfSSL was measured on 25 November
@@ -254,7 +254,7 @@ git diff --stat results/stm32u5a5-20261125
 - `--out` gathers the run's result files and firmware files in `results/stm32u5a5-20261125/data`, which git ignores, then
   writes the tables, the figures, `tables.md` (the figures and tables of this page, in Markdown) and `versions.txt`
   (the command and the versions of what was measured). See
-  [Long runs and publishing a round](../../README.md#long-runs-and-publishing-a-round).
+  [Long runs and publishing a round](../../BENCHMARKING.md#long-runs-and-publishing-a-round).
 - A run that fails on the board is tried again twice, the board power cycled through lean-hwbridge before each new
   try. With `--keep-going`, a run that still fails is left out and listed at the end.
 - `git diff` shows how the reproduction differs from this page's files. The flash of a library can differ by a few
