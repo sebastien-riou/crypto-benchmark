@@ -120,7 +120,7 @@ ADDONS = {
             "name": "lean-bsp-pico2",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-pico2",
-            "commit": "675769503fe44cd70b5971fdad2f6f6fae1bbc0b",
+            "commit": "3079783f9384a2d35d3add0dcbad337bfe713259",
             "helper_module": "pico2",
             "setup": ["./setup-pico-sdk"],  # idempotent: clones pico-sdk 2.2.0 next to it if missing
         },
