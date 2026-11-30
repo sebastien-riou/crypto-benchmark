@@ -11,10 +11,12 @@ import sys
 import time
 import inspect
 import pickle
+import shlex
 sys.path.insert(0, '../lean-benchmark')
 import lean_benchmark
 import goals as goals_module
 import cores as cores_module
+import round_outputs
 
 
 
@@ -149,6 +151,19 @@ def invoke_tool(cwd,*cmd,capture=False):
     return outstr,res.returncode
 
 
+class RunFailed(Exception):
+    """A run on the board that failed (load, run or results); code: benchmark.py's exit status for it. manual: a
+    step needs a person (lean-bsp's exit status 3, e.g. no lean-hwbridge to reach): no new try can do better, and no
+    other run either."""
+    def __init__(self, message, code, manual=False):
+        super().__init__(message)
+        self.code = code
+        self.manual = manual
+
+
+LBSP_EXIT_MANUAL = 3  # lean-bsp: the step needs a person (leanbsp/cli.py, EXIT_MANUAL)
+
+
 def check_results_of_build(pickles_before, expected):
     """The results get-results has just written must be those of the firmware just built. A load that reports
     success without programming the board leaves the previous firmware there, which answers the handshake with its own
@@ -168,6 +183,31 @@ def check_results_of_build(pickles_before, expected):
     os.rename(new[0], new[0] + '.stale')
     return (f'the board ran another firmware than the one just built (did the load really program it?): its results '
             f'have {", ".join(wrong)}; set aside as {new[0]}.stale')
+
+
+def versions_text(libs, platform_versions):
+    """DIR/versions.txt of --out: the command and the versions of what was measured. libs: the libraries
+    benchmarked (their dicts: name, helper); platform_versions: the lines of the hardware platforms."""
+    def out(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return '?'
+    try:
+        with open('target/ext/liblean-benchmark/version.txt') as f:
+            lean_benchmark_version = f.read().strip()
+    except OSError:
+        lean_benchmark_version = '?'
+    lines = [f'command: python3 benchmark.py {shlex.join(sys.argv[1:])}',
+             f'date: {time.strftime("%Y-%m-%d %H:%M %z")}',
+             f'crypto-benchmark: {out("git", "describe", "--always", "--tags", "--dirty")}, commit '
+             f'{out("git", "rev-parse", "HEAD")}',
+             f'lean-benchmark: {lean_benchmark_version}',
+             'libraries (revision, "+": with local changes):']
+    lines += [f'  {lib["name"]}: {goals_module.lib_rev(lib["helper"].codename)}' for lib in libs]
+    lines += ['hardware platforms:', *platform_versions]
+    lines.append(f'cmake: {(out("cmake", "--version").splitlines() or ["?"])[0]}')
+    return '\n'.join(lines) + '\n'
 
 
 if __name__ == '__main__':
@@ -228,7 +268,32 @@ if __name__ == '__main__':
         help='ML-KEM: build with the sanity check test vectors (SANITY_TV=1) instead of those of BTVG-MLKEM. '
              'The CSV file then reports these runs only.'
     )
-      
+    parser.add_argument(
+        '--out', default=None, metavar='DIR',
+        help='Also make the run a round, as the folders of results/ (see "Long runs and publishing a round" in README.md): its '
+             'result files and firmware ELFs in DIR/data, one table per algorithm over all the libraries '
+             '(DIR/<algo>.csv), the figures (DIR/<algo><pset>.svg), DIR/tables.md and DIR/versions.txt'
+    )
+    parser.add_argument(
+        '--tables-only', action='store_true',
+        help='With --out: build and run nothing, rebuild the tables and figures of DIR from DIR/data'
+    )
+    parser.add_argument(
+        '--retries', default=2, type=int, metavar='N',
+        help='How many times a run that fails on the board (load, run, results) is tried again, without building '
+             'again (default 2). Before each new try, the board is power cycled when its platform can (lean-bsp '
+             'boards, through lean-hwbridge)'
+    )
+    parser.add_argument(
+        '--reset-each-run', action='store_true',
+        help='Power cycle the board before every run, not only before a new try'
+    )
+    parser.add_argument(
+        '--keep-going', action='store_true',
+        help='A run that still fails after its tries is reported and left out, and the others go on: benchmark.py '
+             'then exits with an error at the end. Without it, the first such run stops benchmark.py'
+    )
+
     args = parser.parse_args()
     if args.sw_target:
         parser.error(f'--sw-target is replaced by --cores: use --cores {" ".join(args.sw_target)}')
@@ -236,7 +301,13 @@ if __name__ == '__main__':
     logformat = '%(asctime)s.%(msecs)03d %(levelname)s:\t%(message)s'
     logdatefmt = '%Y-%m-%d %H:%M:%S'
     logging.basicConfig(level=args.log_level, format=logformat, datefmt=logdatefmt)
-     
+
+    if args.tables_only:
+        if not args.out:
+            parser.error('--tables-only needs --out DIR')
+        round_outputs.build(args.out, sanity_tv=args.sanity_tv, log=logging.info)
+        exit(0)
+
     def get_names(c):
         return [x['name'] for x in c]
 
@@ -513,6 +584,79 @@ if __name__ == '__main__':
     # extra build options, the same for the library under test and for the STUB build that gives its footprint
     buildit_options = ['-DSANITY_TV=1'] if args.sanity_tv else []
 
+    def run_on_board(hwp, hwp_path, swt, expected):
+        """One try on the board of the firmware just built: load it, run it, read its results (get-results).
+        expected: the info fields that name the build (check_results_of_build). Returns the result file get-results
+        wrote, None in a dry run. Raises RunFailed."""
+        logging.info('load firmware')
+        try:
+            process_cmd(hwp.load_cmd(swt), hwp_path)
+        except (RuntimeError, subprocess.CalledProcessError) as e:
+            manual = getattr(e, 'returncode', None) == LBSP_EXIT_MANUAL
+            raise RunFailed(f'Hardware platform failed to load the firmware ({e})'
+                            + ('; it needs a manual step, see above' if manual else ''), -12, manual) from None
+
+        device = args.device
+        if device is None:
+            logging.info('find device')
+            for _trials in range(0,6):
+                try:
+                    device = process_cmd(hwp.com_device_cmd(),hwp_path,capture=True).strip()
+                    break
+                except:
+                    time.sleep(1)
+            if device is None:
+                raise RunFailed('Could not find communication device, use "--device=" to specify it.', -13)
+
+        logging.info('run firmware')
+        # The run command must complete before the host starts listening.
+        # Loading the firmware already left an instance running, so a host
+        # started in parallel handshakes with that one instead of with the
+        # instance this reset is about to start -- and on the m5531 that
+        # post-load instance boots while pyocd is still detaching, i.e. with
+        # DEMCR.TRCENA cleared under it, so every cycle count reads 0.
+        p1 = Process(target=process_cmd, args=[hwp.run_cmd(swt),hwp_path])
+        p1.start()
+        p2 = None
+        def p1_join():
+            p1.join()
+            if p1.exception:
+                error,trace = p1.exception
+                logging.error(trace)
+                if p2 is not None:
+                    p2.terminate()
+                    p2.join()
+                raise RunFailed('Hardware platform failed to run the firmware', -7)
+        if(not hwp.run_in_parallel):
+            p1_join()
+        pickles_before = set(glob.glob('*.pickle'))  # get-results' own is the one that appears
+        p2 = Process(target=tool,args=[None,'./get-results',device,'--device-timeout=180','--write=1',f'--sync-timeout={args.sync_timeout}'])
+        p2.start()
+        if(hwp.run_in_parallel):
+            p1_join()
+        p2.join()
+        if p2.exception:
+            error,trace = p2.exception
+            logging.error(trace)
+            raise RunFailed('An exception occured in lean_benchmark.py', -8)
+        if args.dry_run:
+            return None
+        problem = check_results_of_build(pickles_before, expected)
+        if problem:
+            raise RunFailed(problem, -11)
+        return (set(glob.glob('*.pickle')) - pickles_before).pop()
+
+    def reset_board(hwp):
+        """Power cycles the board when its platform can (reset_board() of its helper), before a new try."""
+        reset = getattr(hwp, 'reset_board', None)
+        if reset is None:
+            return
+        logging.info('power cycle the board')
+        if not args.dry_run:
+            reset()
+
+    # --out: the runs that gave results, the chip and the versions of each platform; --keep-going: the failed runs
+    runs_done, chips, platform_versions, failures = [], {}, [], []
     out_files = []
     for hwp_dict in hw_platforms:
         hwp = hwp_dict['helper']
@@ -527,6 +671,14 @@ if __name__ == '__main__':
                 continue
             # the software target (compiler target) of the caller: where the library is called and timed
             swt = cores_module.caller(core_set)
+            # the platform's name in the results (the firmware's hw_platform info field)
+            round_hwp_name = hwp_name + (f'-{swt}' if len(hwp_sw_targets) > 1 else '')
+            if args.out and round_hwp_name not in chips:
+                chip_name = getattr(hwp, 'chip_name', None)
+                chips[round_hwp_name] = chip_name() if chip_name else hwp_name
+                versions = getattr(hwp, 'versions', None)
+                platform_versions.append(f'  {round_hwp_name}:')
+                platform_versions += [f'    {v}' for v in (versions(swt) if versions else ['?'])]
             for lib in sw_libs:
                 lib_codename = lib['helper'].codename
                 for algo in algos:
@@ -594,59 +746,34 @@ if __name__ == '__main__':
                             logging.info('build firmware')
                             process_cmd(call_accepted(hwp.build_cmd, swt, core_set=core_set),hwp_path)
 
-                            logging.info('load firmware')
-                            load_cmd = hwp.load_cmd(swt)
-                            process_cmd(load_cmd,hwp_path)
-
-                            device = args.device
-                            if device is None:
-                                logging.info('find device')
-                                for _trials in range(0,6):
-                                    try:
-                                        device = process_cmd(hwp.com_device_cmd(),hwp_path,capture=True).strip()
+                            expected = {'algo': algo, 'pset': str(pset_code), 'crypto_lib': lib_codename,
+                                        'goal': goal, 'goal_opts': opts_str, 'cores': core_set}
+                            attempt, failure = 0, None
+                            while True:
+                                if attempt or args.reset_each_run:
+                                    reset_board(hwp)
+                                try:
+                                    result_file = run_on_board(hwp, hwp_path, swt, expected)
+                                    failure = None
+                                    break
+                                except RunFailed as e:
+                                    failure = e
+                                    logging.error(e)
+                                    attempt += 1
+                                    if e.manual:
+                                        logging.error('a manual step is needed (lean-hwbridge not reachable?): no '
+                                                      'new try, and no other run, until it is done')
+                                        exit(e.code)
+                                    if attempt > args.retries:
                                         break
-                                    except:
-                                        time.sleep(1)
-                                if device is None:
-                                    logging.error('Could not find communication device, use "--device=" to specify it.')
-                                
-
-                            logging.info('run firmware')
-                            # The run command must complete before the host starts listening.
-                            # Loading the firmware already left an instance running, so a host
-                            # started in parallel handshakes with that one instead of with the
-                            # instance this reset is about to start -- and on the m5531 that
-                            # post-load instance boots while pyocd is still detaching, i.e. with
-                            # DEMCR.TRCENA cleared under it, so every cycle count reads 0.
-                            p1 = Process(target=process_cmd, args=[hwp.run_cmd(swt),hwp_path])
-                            p1.start()
-                            def p1_join():
-                                p1.join()
-                                if p1.exception:
-                                    logging.error(f'Hardware platform failed to run the firmware')
-                                    error,trace = p1.exception
-                                    logging.error(trace)
-                                    exit(-7)
-                            if(not hwp.run_in_parallel):
-                                p1_join()
-                            pickles_before = set(glob.glob('*.pickle'))  # get-results' own is the one that appears
-                            p2 = Process(target=tool,args=[None,'./get-results',device,'--device-timeout=180','--write=1',f'--sync-timeout={args.sync_timeout}'])
-                            p2.start()
-                            if(hwp.run_in_parallel):
-                                p1_join()
-                            p2.join()
-                            if p2.exception:
-                                logging.error(f'An exception occured in lean_benchmark.py')
-                                error,trace = p2.exception
-                                logging.error(trace)
-                                exit(-8)
-                            if not args.dry_run:
-                                problem = check_results_of_build(pickles_before, {
-                                    'algo': algo, 'pset': str(pset_code), 'crypto_lib': lib_codename, 'goal': goal,
-                                    'goal_opts': opts_str, 'cores': core_set})
-                                if problem:
-                                    logging.error(problem)
-                                    exit(-11)
+                                    logging.warning(f'the run failed: try {attempt + 1} of {args.retries + 1}')
+                            if failure:
+                                what = f'{hwp_name}, {core_set}, {lib['name']}, {algo}, {goal}, {pset}'
+                                if not args.keep_going:
+                                    logging.error(f'{what}: failed {attempt} times')
+                                    exit(failure.code)
+                                failures.append(f'{what}: {failure}')
+                                continue
 
                             # build stub target for static memory sizes
                             logging.info('build crypto-benchmark STUB for size')
@@ -654,6 +781,11 @@ if __name__ == '__main__':
 
                             # the ELF files are named after the goal, or custom_<hash> with options
                             built_variants.append((goals_module.goal_id(goal, opts),pset_code))
+                            if args.out and result_file:
+                                goal_id = goals_module.goal_id(goal, opts)
+                                runs_done.append({'result': result_file, 'elfs': [
+                                    f'build/{core_set}/crypto-benchmark-{name}-{goal_id}-{algo}-{pset_code}.elf'
+                                    for name in (lib_codename, 'STUB')]})
                     #args.dry_run=False
                     if args.dry_run:
                         continue
@@ -685,6 +817,18 @@ if __name__ == '__main__':
                     format_result(core_set,algo,'csv',lib=[lib_codename],hw_platform=fw_hwp_name,sanity_tv=args.sanity_tv,file=file_name)
                     out_files.append(file_name)
     logging.info(f'All benchmark done, see output files:\n\t{'\n\t'.join(out_files)}')
+    if failures:
+        logging.error(f'{len(failures)} run(s) failed {args.retries + 1} times, left out:\n\t' + '\n\t'.join(failures))
+    if args.out:
+        if args.dry_run:
+            logging.info(f'--out: the round would go to {args.out}')
+        elif runs_done:
+            round_outputs.collect(args.out, runs_done, chips, versions_text(sw_libs, platform_versions))
+            round_outputs.build(args.out, sanity_tv=args.sanity_tv, log=logging.info)
+        else:
+            logging.warning(f'--out: no run gave results, {args.out} is left as it was')
+    if failures:
+        exit(-15)
     
                             
                             

@@ -195,34 +195,13 @@ versions pinned in [setup_manifest.py](../../setup_manifest.py).
 
 ## Reproducing
 
-Once, to set up: the compiler in `PATH`, X-CUBE-CRYPTOLIB V5.0.0 extracted to `STM32_Cryptographic/` (see
-[Setup.md](../../Setup.md)), then the dependencies, which are cloned next to crypto-benchmark:
+wolfSSL's goals were redefined after this round (see [LIBRARIES.md](../../LIBRARIES.md#wolfssl)), and the board now
+runs crypto-benchmark through lean-bsp instead of the firmware of crypto-benchmark-stm32u5, since retired:
 
-````
-./initial-setup --addons wolfssl,pqm4,mldsa-native,mlkem-native,crypto-benchmark-stm32u5 --test-renode off -y
-````
-
-Then, with the board connected, one command measures everything again and rebuilds the tables and the figures of
-this folder. It takes about 70 minutes:
-
-````
-results/stm32u5a5-20261123/reproduce
-git diff --stat results/stm32u5a5-20261123
-````
-
-- wolfSSL's goals were redefined after this round (see [LIBRARIES.md](../../LIBRARIES.md#wolfssl)): to reproduce its rows,
-  run the script from commit `7ec987c` of crypto-benchmark, the last one with the definitions of this page.
-- `git diff` shows how the reproduction differs from this page's files. Cycle counts repeat within 0.02 % on this
-  board, so the times should come out the same to the figures' precision.
-- The script makes one `benchmark.py` call per library, algorithm and goal, as the measures of this page were made,
-  and tries a failed call again. Only the measures of its own run go in the tables, whatever the folder already
-  holds. Its options are at its head: `--dry-run` lists the runs, `--tables-only` rebuilds the tables and figures
-  from its last measures.
-- Use a commit of crypto-benchmark that has this page: the script and `plot_results.py` came with it, after the
-  measures.
-- What was checked: the script plans the same 45 runs as were measured (`--dry-run`), and its table and figure
-  steps give back the files of this folder, byte for byte, from the measured result files. The whole sequence,
-  setup included, has not been replayed from a fresh clone.
+- The other four libraries are measured again by the command of the
+  [round of 25 November](../stm32u5a5-20261125/README.md#reproducing), whose rows for them are those of this page.
+- wolfSSL's rows, with the goals of this page, need crypto-benchmark at commit `7ec987c`, the last one with these
+  definitions, with this folder's `reproduce` script of that time and the archived crypto-benchmark-stm32u5.
 
 ## Files
 
@@ -230,7 +209,5 @@ git diff --stat results/stm32u5a5-20261123
 |---|---|
 | `mldsa.csv`, `mlkem.csv` | The results as `format_results.py` prints them, with the best case of ML-KEM and the probabilities of its test cases |
 | `mldsa<n>.svg`, `mlkem<n>.svg` | The figures, drawn from the two files above by [plot_results.py](../../plot_results.py) |
-| `make-figures` | Draws the figures again and prints the tables of this page |
-| `reproduce` | Measures the round again on the board, then rebuilds the two tables and the figures (see [Reproducing](#reproducing)) |
 
 The figures are committed, although they are generated: this page is displayed as it is, without a build step.

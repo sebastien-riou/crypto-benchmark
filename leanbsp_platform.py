@@ -35,6 +35,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import time
 
 import cores
 
@@ -159,6 +160,54 @@ class LeanBspPlatform:
         return {
             'cmd': self.lbsp('run', '--detach', *self._where(sw_target))
         }
+
+    def chip_name(self):
+        """The chip, for the titles of a round's figures: the most specific of the MCU's families (STM32L552,
+        RP2350...), else the BSP's name."""
+        families = (self.capabilities().get('mcu') or {}).get('families') or []
+        return families[-1] if families else self.bsp
+
+    def versions(self, sw_target):
+        """What benchmark.py --out records of the board's side (versions.txt): lean-bsp, the BSP and its commit, the
+        target's compiler."""
+        def out(cmd, cwd=None):
+            done = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+            return done.stdout.strip() if done.returncode == 0 else '?'
+        def commit_of(path):
+            commit = out(['git', 'rev-parse', 'HEAD'], cwd=path)
+            if out(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=path):
+                commit += ' with local changes'
+            return commit
+        caps, t = self.capabilities(), self._target(sw_target)
+        lean_bsp = out(self.lbsp('--version'))
+        lbsp = self.lbsp()
+        if lbsp[1:3] == ['-m', 'leanbsp']:  # run from a clone: its commit, which its version does not give
+            clone = out([lbsp[0], '-c', 'import leanbsp, os; '
+                         'print(os.path.dirname(os.path.dirname(os.path.abspath(leanbsp.__file__))))'])
+            lean_bsp += f', commit {commit_of(clone)}'
+        return [lean_bsp,
+                f'BSP {caps["name"]} {caps.get("version", "?")} (contract {caps.get("contract_version", "?")}), '
+                f'commit {commit_of(caps["path"])}',
+                # the compiler's name, not its path: the version line says which build it is (xPack...)
+                f'{t["name"]} compiler: {os.path.basename(t["cc"])}, '
+                f'{(out([t["cc"], "--version"]).splitlines() or ["?"])[0]}']
+
+    def reset_board(self):
+        """Brings the board back before a new try of a run that failed: its port on lean-hwbridge closed, the board
+        power cycled, then back on the bridge (the Pico 2 takes a few seconds to come back on USB). Best effort: a
+        step that fails is logged, and the new try says whether the board is back."""
+        board = os.environ.get('HWBRIDGE_BOARD', self.bsp)
+        for args in (('serial', 'close', board), ('power', board, 'cycle', '--off-s', '2')):
+            done = subprocess.run(_command('HWBRIDGE', 'hwbridge', *args), capture_output=True, text=True)
+            if done.returncode != 0:
+                logging.warning(f'hwbridge {" ".join(args)}: {done.stderr.strip() or done.stdout.strip()}')
+        for _ in range(30):
+            status = subprocess.run(_command('HWBRIDGE', 'hwbridge', 'status'), capture_output=True, text=True).stdout
+            if re.search(rf'^  board {re.escape(board)}: .*state known', status, re.M):
+                time.sleep(3)
+                return
+            time.sleep(1)
+        logging.warning(f'{board} is not back on lean-hwbridge after its power cycle')
 
     def com_device_cmd(self):
         # get-results opens the port through the bridge

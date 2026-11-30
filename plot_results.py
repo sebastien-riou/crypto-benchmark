@@ -300,32 +300,55 @@ def alt_text(panels, algo, title, mhz=None):
 
 # ---- Markdown tables
 
-def tables(perf, mem, notes, algo):
-    psets = sorted({p for _, p in perf}, key=int)
-    name = {'mldsa': 'ML-DSA', 'mlkem': 'ML-KEM'}[algo]
+NAMES = {'mldsa': 'ML-DSA', 'mlkem': 'ML-KEM'}
+
+
+def psets_of(perf):
+    return sorted({p for _, p in perf}, key=int)
+
+
+def table(perf, mem, pset, algo):
+    """The Markdown table of one parameter set, without heading."""
+    panels = rows_of(perf, mem, pset, algo)
     out = []
-    for pset in psets:
-        panels = rows_of(perf, mem, pset, algo)
-        out.append(f'### {name}-{pset}\n')
-        if algo == 'mldsa':
-            out.append('| Goal | Library | Key generation | Signature, fastest | Signature, average | '
-                       'Signature, slowest | Verification | Stack | Heap | Static RAM | Flash |')
-            out.append('|---|---|---|---|---|---|---|---|---|---|---|')
-        else:
-            out.append('| Goal | Library | Key generation | Encapsulation | Decapsulation | Stack | Heap | '
-                       'Static RAM | Flash |')
-            out.append('|---|---|---|---|---|---|---|---|---|')
-        for goal, rows in panels.items():
-            for r in rows:
-                ops = perf[(r['impl'], pset)]
-                m = mem.get((r['impl'], pset), ['', '', '', ''])
-                if algo == 'mldsa':
-                    cells = [ops['key-exp'][1], ops['sign'][0], ops['sign'][1], ops['sign'][2], ops['verify'][1]]
-                else:
-                    cells = [f'{ops[o][1]} / {ops[o][2]}' for o in ('key-exp', 'encaps', 'decaps')]
-                out.append(f'| `{goal}` | {r["lib"]} | ' + ' | '.join(cells + list(m)) + ' |')
-        out.append('')
+    if algo == 'mldsa':
+        out.append('| Goal | Library | Key generation | Signature, fastest | Signature, average | '
+                   'Signature, slowest | Verification | Stack | Heap | Static RAM | Flash |')
+        out.append('|---|---|---|---|---|---|---|---|---|---|---|')
+    else:
+        out.append('| Goal | Library | Key generation | Encapsulation | Decapsulation | Stack | Heap | '
+                   'Static RAM | Flash |')
+        out.append('|---|---|---|---|---|---|---|---|---|')
+    for goal, rows in panels.items():
+        for r in rows:
+            ops = perf[(r['impl'], pset)]
+            m = mem.get((r['impl'], pset), ['', '', '', ''])
+            if algo == 'mldsa':
+                cells = [ops['key-exp'][1], ops['sign'][0], ops['sign'][1], ops['sign'][2], ops['verify'][1]]
+            else:
+                cells = [f'{ops[o][1]} / {ops[o][2]}' for o in ('key-exp', 'encaps', 'decaps')]
+            out.append(f'| `{goal}` | {r["lib"]} | ' + ' | '.join(cells + list(m)) + ' |')
     return '\n'.join(out)
+
+
+def tables(perf, mem, notes, algo):
+    out = []
+    for pset in psets_of(perf):
+        out += [f'### {NAMES[algo]}-{pset}\n', table(perf, mem, pset, algo), '']
+    return '\n'.join(out)
+
+
+def draw(csv, pset, title, output, mhz=None):
+    """Draws the chart of one parameter set of csv (a table of format_results.py) into output, an SVG file.
+    Returns the chart's text alternative."""
+    perf, mem, _ = parse(csv)
+    algo = algo_of(perf)
+    panels = rows_of(perf, mem, pset, algo)
+    if not panels:
+        raise ValueError(f'no result for the parameter set {pset} in {csv}')
+    with open(output, 'w') as f:
+        f.write(chart(panels, algo, title, mhz))
+    return alt_text(panels, algo, title, mhz)
 
 
 def main():
@@ -344,12 +367,10 @@ def main():
         return
     if not (args.pset and args.title and args.output):
         parser.error('--pset, --title and --output are needed to draw a chart (or use --tables)')
-    panels = rows_of(perf, mem, args.pset, algo)
-    if not panels:
-        raise SystemExit(f'no result for the parameter set {args.pset} in {args.csv}')
-    with open(args.output, 'w') as f:
-        f.write(chart(panels, algo, args.title, args.mhz))
-    print(alt_text(panels, algo, args.title, args.mhz))
+    try:
+        print(draw(args.csv, args.pset, args.title, args.output, args.mhz))
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
 
 
 if __name__ == '__main__':

@@ -76,6 +76,22 @@ You can view the results in terminal using:
 
 `--lib`, `--algo`, `--pset`, `--goal` and `--cores` select what is benchmarked; without them, everything the hardware platform and the libraries support.
 
+### Long runs and publishing a round
+A run that fails on the board (load, run or results) is tried again, twice by default (`--retries N`), the board power cycled before each new try (lean-bsp boards: through lean-hwbridge; `--reset-each-run` does it before every run). With `--keep-going`, a run that still fails is left out and the others go on; the failures are listed at the end, and `benchmark.py` exits with an error.
+
+`--out DIR` also makes the run a round, the form of the folders of [results](results):
+- `DIR/data`: the run's result files and the firmware ELFs their footprint is measured on (git ignores them);
+- `DIR/<algo>.csv`: one table per algorithm over all the libraries, as `format_results.py` prints it;
+- `DIR/<algo><pset>.svg`: the figures, for ML-DSA and ML-KEM, drawn by [plot_results.py](plot_results.py);
+- `DIR/tables.md`: the figures and tables in Markdown, as a round's README shows them;
+- `DIR/versions.txt`: the command, and the versions of crypto-benchmark, lean-benchmark, the libraries, lean-bsp, the BSP and the compiler.
+
+With several hardware platforms or core sets in one run, these file names start with `<platform>-<core set>-`. `--out DIR --tables-only` rebuilds the tables and figures from `DIR/data`, without building or running anything. A published round is reproduced by running its command again with `--out` on its folder, then `git diff`; each round's README gives its command, e.g.:
+````
+pipenv run python benchmark.py --hw-platform nucleo-l552 --cores cortex-m33 \
+    --lib wolfssl stm32pqc pqm4 mldsa-native mlkem-native --algo mldsa mlkem --out results/nucleo-l552-20261130
+````
+
 ## Optimization goals
 A library is benchmarked for one or several goals. A goal names what an application needs most; it has the same meaning for every library and algorithm:
 

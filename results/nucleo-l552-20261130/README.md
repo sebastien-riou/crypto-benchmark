@@ -269,21 +269,29 @@ Then one command measures everything again and rebuilds the tables and the figur
 90 minutes:
 
 ````
-results/nucleo-l552-20261130/reproduce
+pipenv run python benchmark.py --hw-platform nucleo-l552 --cores cortex-m33 \
+    --lib wolfssl stm32pqc pqm4 mldsa-native mlkem-native --algo mldsa mlkem \
+    --out results/nucleo-l552-20261130 --keep-going
 git diff --stat results/nucleo-l552-20261130
 ````
 
+- `--out` gathers the run's result files and firmware files in `results/nucleo-l552-20261130/data`, which git ignores, then
+  writes the tables, the figures, `tables.md` (the figures and tables of this page, in Markdown) and `versions.txt`
+  (the command and the versions of what was measured). See
+  [Long runs and publishing a round](../../README.md#long-runs-and-publishing-a-round).
+- A run that fails on the board is tried again twice, the board power cycled through lean-hwbridge before each new
+  try. With `--keep-going`, a run that still fails is left out and listed at the end.
 - `git diff` shows how the reproduction differs from this page's files. The flash of a library can differ by a few
   bytes: it is measured against a firmware without library, which holds the version string of the harness.
-- The script makes one `benchmark.py` call per library, algorithm and goal, closes the board's port and power cycles
-  it before each call, and tries a failed call again. Only the measures of its own run go in the tables, whatever
-  the folder already holds. Its options are at its head: `--dry-run` lists the runs, `--tables-only` rebuilds the
-  tables and figures from its last measures.
-- Use a commit of crypto-benchmark that has this page: the script came with it, after the measures.
-- What was checked: the script plans the same 54 runs as were measured (`--dry-run`). The measures of this page were
-  made with one call per configuration (54 calls) instead of one per library, algorithm and goal (18), by
-  crypto-benchmark's own test scripts. The tables and figures were made from them with the same commands as the
-  script's. The script's measuring part, and the whole sequence from a fresh clone, have not been run.
+- `--dry-run` lists the runs without making them; `--tables-only` rebuilds the tables and the figures from
+  `results/nucleo-l552-20261130/data`.
+- Use a commit of crypto-benchmark that has `--out`: it came after the measures.
+- What was checked: the measures of this page were made before `--out` existed, by crypto-benchmark's own test
+  scripts, one `benchmark.py` call per configuration. The same evening, the command above measured the whole round
+  again on the same board: 54 runs in 88 minutes, none tried twice. It gave back this folder's tables, figures and
+  `tables.md` byte for byte: the same cycles, stack, heap and flash. That run had crypto-benchmark `89166cc` with
+  the changes that brought `--out`, and the board package one commit after the pinned one (`6204295`, contract
+  1.7). `versions.txt` is that run's.
 
 ## Files
 
@@ -291,9 +299,9 @@ git diff --stat results/nucleo-l552-20261130
 |---|---|
 | `README.md` | this page |
 | `mldsa.csv`, `mlkem.csv` | the tables, as `format_results.py` prints them |
-| `mldsa44.svg` to `mlkem1024.svg` | the figures |
+| `mldsa44.svg` to `mlkem1024.svg` | the figures, drawn from the tables by [plot_results.py](../../plot_results.py) |
+| `tables.md` | the figures and tables of this page, in Markdown, as `benchmark.py --out` writes them |
+| `versions.txt` | the command and the versions of the reproduction by `benchmark.py --out` (those of the measures are in [Versions](#versions)) |
 | `vs-stm32u5a5.csv` | every operation's average on both boards, at the same version, and the ratios |
-| `make-figures` | draws the figures from the tables, and prints the tables of this page |
-| `reproduce` | measures the round again, then rebuilds the tables and the figures |
 
 The figures are committed, although they are generated: this page is displayed as it is, without a build step.

@@ -229,33 +229,41 @@ versions pinned in [setup_manifest.py](../../setup_manifest.py).
 ## Reproducing
 
 Once, to set up: the compiler in `PATH`, X-CUBE-CRYPTOLIB V5.0.0 extracted to `STM32_Cryptographic/` (see
-[Setup.md](../../Setup.md)), then the dependencies, which are cloned next to crypto-benchmark:
+[Setup.md](../../Setup.md)), [lean-hwbridge](https://github.com/sebastien-riou/lean-hwbridge) running with the board
+on it, then the dependencies, which are cloned next to crypto-benchmark (lean-bsp with the board package):
 
 ````
-./initial-setup --addons wolfssl,pqm4,mldsa-native,mlkem-native,crypto-benchmark-stm32u5 --test-renode off -y
+./initial-setup --addons wolfssl,pqm4,mldsa-native,mlkem-native,lean-bsp-nucleo-u5a5 --test-renode off -y
 ````
 
-Then, with the board connected, one command measures everything again and rebuilds the tables and the figures of
-this folder. It takes about 85 minutes:
+Then one command measures everything again and rebuilds the tables and the figures of this folder. It takes about
+85 minutes:
 
 ````
-results/stm32u5a5-20261125/reproduce
+pipenv run python benchmark.py --hw-platform nucleo-u5a5 --cores cortex-m33 \
+    --lib wolfssl stm32pqc pqm4 mldsa-native mlkem-native --algo mldsa mlkem \
+    --out results/stm32u5a5-20261125 --keep-going
 git diff --stat results/stm32u5a5-20261125
 ````
 
-- The script measures all the libraries in one go, where this page combines measures of two dates.
-- `git diff` shows how the reproduction differs from this page's files. Cycle counts repeat within 0.02 % on this
-  board, so the times should come out the same to the figures' precision. The flash of a library can differ by
-  a few bytes: it is measured against a firmware without library, which holds the version string of the harness.
-- The script makes one `benchmark.py` call per library, algorithm and goal, as the measures of this page were made,
-  and tries a failed call again. Only the measures of its own run go in the tables, whatever the folder already
-  holds. Its options are at its head: `--dry-run` lists the runs, `--tables-only` rebuilds the tables and figures
-  from its last measures.
-- Use a commit of crypto-benchmark that has this page: the script came with it, after the measures.
-- What was checked: the script plans the same 54 runs as were measured (`--dry-run`). Its table and figure steps
-  are those of the round of 23 November, which gave back that round's files byte for byte; they were not run on
-  this round's measures, which come from two dates. The whole sequence, setup included, has not been replayed from
-  a fresh clone.
+- The board now runs crypto-benchmark through lean-bsp, where this page was measured with the firmware of
+  crypto-benchmark-stm32u5, since retired: the results carry the board's name `nucleo-u5a5` instead of `stm32u5`.
+  The same 54 configurations measured that way on 30 November gave cycle counts within -0.3 to +1.1 % of this
+  page's ([results/nucleo-l552-20261130](../nucleo-l552-20261130/README.md#compared-with-the-stm32u5a5)).
+- The heap is now measured as the most heap in use at once: wolfSSL's heap figures come out lower than this page's.
+- `--out` gathers the run's result files and firmware files in `results/stm32u5a5-20261125/data`, which git ignores, then
+  writes the tables, the figures, `tables.md` (the figures and tables of this page, in Markdown) and `versions.txt`
+  (the command and the versions of what was measured). See
+  [Long runs and publishing a round](../../README.md#long-runs-and-publishing-a-round).
+- A run that fails on the board is tried again twice, the board power cycled through lean-hwbridge before each new
+  try. With `--keep-going`, a run that still fails is left out and listed at the end.
+- `git diff` shows how the reproduction differs from this page's files. The flash of a library can differ by a few
+  bytes: it is measured against a firmware without library, which holds the version string of the harness.
+- `--dry-run` lists the runs without making them; `--tables-only` rebuilds the tables and the figures from
+  `results/stm32u5a5-20261125/data`.
+- Use a commit of crypto-benchmark that has `--out`: it came after the measures, and replaced the script that
+  reproduced this round with the retired firmware.
+- What was checked: the command plans the same 54 runs as were measured (`--dry-run`).
 
 ## Files
 
@@ -263,7 +271,5 @@ git diff --stat results/stm32u5a5-20261125
 |---|---|
 | `mldsa.csv`, `mlkem.csv` | The results as `format_results.py` prints them, with the best case of ML-KEM and the probabilities of its test cases |
 | `mldsa<n>.svg`, `mlkem<n>.svg` | The figures, drawn from the two files above by [plot_results.py](../../plot_results.py) |
-| `make-figures` | Draws the figures again and prints the tables of this page |
-| `reproduce` | Measures the round again on the board, then rebuilds the two tables and the figures (see [Reproducing](#reproducing)) |
 
 The figures are committed, although they are generated: this page is displayed as it is, without a build step.

@@ -1,0 +1,16 @@
+command: python3 benchmark.py --hw-platform nucleo-l552 --cores cortex-m33 --lib wolfssl stm32pqc pqm4 mldsa-native mlkem-native --algo mldsa mlkem --out results/nucleo-l552-20261130 --keep-going
+date: 2026-11-30 18:33 +0100
+crypto-benchmark: v0.0.20-4-g89166cc-dirty, commit 89166cca93f316023dc90d8c8f5058199a5188cc
+lean-benchmark: v0.0.14
+libraries (revision, "+": with local changes):
+  wolfssl: a240b14d
+  stm32pqc: ?
+  pqm4: 0dd10ee5
+  mldsa-native: ea97cc79
+  mlkem-native: def37022
+hardware platforms:
+  nucleo-l552:
+    lean-bsp 0.1.dev23+ge0364a1e0
+    BSP nucleo-l552 0.1.0 (contract 1.7), commit 6204295a96b791e2ef280505c222529f2d693522
+    cortex-m33 compiler: arm-none-eabi-gcc, arm-none-eabi-gcc (xPack GNU Arm Embedded GCC x86_64) 14.2.1 20241119
+cmake: cmake version 3.26.3
