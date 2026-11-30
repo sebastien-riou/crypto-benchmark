@@ -6,8 +6,8 @@
 
 <csv> is a file made by format_results.py (format csv): the performance table, then the memory footprint.
 
-The chart, for one parameter set: one row per library, grouped by optimization goal (README.md, "Optimization
-goals"), and columns of bars, each column with its own scale from zero:
+The chart, for one parameter set: one row per library, grouped by optimization goal (GOALS.md), and columns of
+bars, each column with its own scale from zero:
 - the time of the algorithm's main operation. With --mhz, the frequency of the CPU, it is a duration: in
   milliseconds, or in microseconds when an average is below one millisecond. Without, it stays in millions of
   cycles.

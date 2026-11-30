@@ -22,7 +22,7 @@ ENDIF()
 MESSAGE("ALGO=" ${ALGO})
 ADD_DEFINITIONS(-DALGO=${ALGO})
 
-# Optimization goal: one of the standard goals (README.md "Optimization goals", goals.py)
+# Optimization goal: one of the standard goals (GOALS.md, goals.py)
 if(NOT DEFINED GOAL)
 set(GOAL smallram)
 ENDIF()
@@ -33,7 +33,7 @@ ENDIF()
 MESSAGE("GOAL=" ${GOAL})
 ADD_DEFINITIONS(-DGOAL=${GOAL})
 
-# Options of the library on top of the goal, "k=v,k=v" (README.md "Tuning a goal"). A build with options is not
+# Options of the library on top of the goal, "k=v,k=v" (GOALS.md "Tuning a goal"). A build with options is not
 # the goal anymore: it is identified as custom_<hash> (the same value as goal_id() of goals.py) and its
 # implementation checks (impl_*.h) of the goal's configuration are skipped (GOAL_CUSTOM).
 if(NOT DEFINED GOAL_OPTS)
@@ -72,7 +72,7 @@ function(goal_opt var key default)
 	set(${var} "${value}" PARENT_SCOPE)
 endfunction()
 
-# Core set: the cores the library may use, the first one being the caller (README.md "Core sets", cores.py).
+# Core set: the cores the library may use, the first one being the caller (BENCHMARKING.md "Core sets", cores.py).
 # By default the one core of the toolchain file.
 get_filename_component(TARGET_CPU ${TARGET_DIR} NAME)
 if(NOT DEFINED CORES)
@@ -197,7 +197,7 @@ IF ( ${CRYPTO_LIB} STREQUAL "STUB" )
 	set( CRYPTO_LIB_SUPPORTED TRUE )
 ENDIF()
 
-# External library: a folder outside of version control, see "External libraries" in README.md
+# External library: a folder outside of version control, see EXTERNAL_LIBRARIES.md
 if(NOT DEFINED EXTERNAL_LIBS_DIR)
 set(EXTERNAL_LIBS_DIR ${CMAKE_SOURCE_DIR}/external-libs_git_ignore)
 ENDIF()

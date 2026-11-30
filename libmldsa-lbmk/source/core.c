@@ -91,7 +91,7 @@ void throw_exception(uint32_t err_code){
 #elif MLDSA_LIB_INDEX == IMPL_PQM4
   #include "impl_pqm4.h"
 #elif MLDSA_LIB_INDEX == IMPL_EXTERNAL
-  //in the folder of the external library (see "External libraries" in README.md)
+  //in the folder of the external library (see EXTERNAL_LIBRARIES.md)
   #include "impl_mldsa.h"
 #else
   #error "No implementation defined. To fix this, you need to define MLDSA_LIB"
@@ -104,7 +104,7 @@ void throw_exception(uint32_t err_code){
 
 //optional: an implementation which can prepare a key once (expand the matrix, transform the key
 //vectors) defines DSA_PREPARED_KEYS and the functions dsa_sk_prepare, dsa_pk_prepare,
-//dsa_sign_prepared and dsa_verify_prepared (see "Prepared keys" in README.md)
+//dsa_sign_prepared and dsa_verify_prepared (see "Prepared keys" in EXTERNAL_LIBRARIES.md)
 #ifndef DSA_PREPARED_KEYS
   #define DSA_PREPARED_KEYS 0
 #endif

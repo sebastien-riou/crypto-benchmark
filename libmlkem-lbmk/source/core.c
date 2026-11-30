@@ -139,7 +139,7 @@ __attribute__((unused)) static int kem_ek_modulus_ok(const void*const public_key
 #elif MLKEM_LIB_INDEX == IMPL_PQM4
   #include "impl_pqm4.h"
 #elif MLKEM_LIB_INDEX == IMPL_EXTERNAL
-  //in the folder of the external library (see "External libraries" in README.md)
+  //in the folder of the external library (see EXTERNAL_LIBRARIES.md)
   #include "impl_mlkem.h"
 #else
   #error "No implementation defined. To fix this, you need to define MLKEM_LIB"

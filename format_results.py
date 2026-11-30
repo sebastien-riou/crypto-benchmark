@@ -728,7 +728,7 @@ if __name__ == '__main__':
     )
     parser.add_argument(
         'target', help='Core set to report: the software target for one core, e.g. cortex-m33, or a set of '
-                       'several cores, e.g. 2xcortex-m33 (see "Core sets" in README.md)', type=str
+                       'several cores, e.g. 2xcortex-m33 (see "Core sets" in BENCHMARKING.md)', type=str
     )
     parser.add_argument(
         'algo', help='Algorithm to report', type=str

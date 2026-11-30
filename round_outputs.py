@@ -1,5 +1,5 @@
-"""A benchmark run as a round, the form the folders of results/ have (benchmark.py --out DIR, README.md "Long runs and
-publishing a round"):
+"""A benchmark run as a round, the form the folders of results/ have (benchmark.py --out DIR, BENCHMARKING.md "Long runs
+and publishing a round"):
  - collect(): the run's result files and the firmware ELFs their footprint is measured on go to DIR/data (sizes.txt
    included, over all of them), its versions to DIR/versions.txt;
  - build(): from DIR/data alone, per hardware platform and core set:

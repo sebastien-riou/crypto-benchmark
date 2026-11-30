@@ -238,7 +238,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--cores', default=None, nargs='+', type=str,
         help='List of core sets to benchmark on: the cores the library may use, the caller first, '
-             'e.g. cortex-m33, rv32imcb, 2xcortex-m33 (see "Core sets" in README.md). '
+             'e.g. cortex-m33, rv32imcb, 2xcortex-m33 (see "Core sets" in BENCHMARKING.md). '
              'Default: every one-core set of the hardware platforms'
     )
     parser.add_argument(
@@ -246,13 +246,13 @@ if __name__ == '__main__':
     )
     parser.add_argument(
         '--goal', default=None, nargs='+', type=str, choices=goals_catalog,
-        help='List of goals to benchmark (see "Optimization goals" in README.md). '
+        help='List of goals to benchmark (see GOALS.md). '
              'Each library is benchmarked with those of these goals it has. Default: every goal of each library'
     )
     parser.add_argument(
         '--opt', default=None, nargs='+', type=str, metavar='KEY=VALUE',
         help='Options of the library on top of the goal, to tune what goes into a goal (see "Tuning a goal" in '
-             'README.md). Needs exactly one library and one goal; the results are reported as "custom"'
+             'GOALS.md). Needs exactly one library and one goal; the results are reported as "custom"'
     )
     parser.add_argument(
         '--lib', help='List of libraries to benchmark', default=None, nargs='+', type=str
@@ -270,7 +270,7 @@ if __name__ == '__main__':
     )
     parser.add_argument(
         '--out', default=None, metavar='DIR',
-        help='Also make the run a round, as the folders of results/ (see "Long runs and publishing a round" in README.md): its '
+        help='Also make the run a round, as the folders of results/ (see "Long runs and publishing a round" in BENCHMARKING.md): its '
              'result files and firmware ELFs in DIR/data, one table per algorithm over all the libraries '
              '(DIR/<algo>.csv), the figures (DIR/<algo><pset>.svg), DIR/tables.md and DIR/versions.txt'
     )

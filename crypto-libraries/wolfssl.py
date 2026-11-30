@@ -3,7 +3,7 @@ class Wolfssl:
     into build/<cpu>-<algo>-<goal> of the wolfssl repository.
 
     What a goal is made of is defined here, as the values of the knobs below; `benchmark.py --opt` overrides
-    them one by one to tune a goal (README.md "Tuning a goal")."""
+    them one by one to tune a goal (GOALS.md "Tuning a goal")."""
 
     # configure's options: wolfCrypt only, without what the benchmark does not call, then each algorithm's.
     # --enable-armasm is added on the targets wolfSSL has assembly for (see toolchain())
@@ -231,7 +231,7 @@ class Wolfssl:
 
     def build_cmd(self,sw_target,goal,pset,algo,opts=None):
         """wolfSSL's own build, run in the wolfssl repository. DEBUG_INFO=yes in the environment adds -g: debug
-        information only, the code is the same (README.md "Debugging using Renode")."""
+        information only, the code is the same (DEBUGGING.md "Debugging using Renode")."""
         import os
         # goals.py of the repository's root, which is in the path of every script that loads a manifest
         import goals as goals_module

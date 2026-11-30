@@ -1,6 +1,6 @@
 #pragma once
 
-/* Helper cores, for a library benchmarked on a core set of several cores ("Core sets" in README.md): the library is
+/* Helper cores, for a library benchmarked on a core set of several cores ("Core sets" in BENCHMARKING.md): the library is
  * called on the first core of the set, the caller, where time is measured, and may run code of its own on the other
  * cores, its helpers, numbered from 1. The board glue starts them: lean-bsp/crypto_benchmark_lean_bsp.c, on lean-bsp's
  * helper cores (contract 1.6), on a board that offers them.

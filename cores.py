@@ -1,4 +1,4 @@
-"""Core sets: which cores of a board a benchmark may use (benchmark.py --cores, README.md "Core sets").
+"""Core sets: which cores of a board a benchmark may use (benchmark.py --cores, BENCHMARKING.md "Core sets").
 
 A core set is an ordered list of cores, written <core>[+<core>...], each optionally <count>x<core>:
     cortex-m33              one Cortex-M33

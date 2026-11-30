@@ -106,7 +106,7 @@ class LeanBspPlatform:
                                f'so put the same compiler first in PATH (and CROSS_COMPILE, if set, to it)')
 
     def core_sets(self):
-        # the core sets a benchmark can use, the caller first (see "Core sets" in README.md): per target, its CPU
+        # the core sets a benchmark can use, the caller first (see "Core sets" in BENCHMARKING.md): per target, its CPU
         # alone, then with 1 to all of its helpers, which are cores of the same CPU
         return [t['cpu'] if n == 1 else f'{n}x{t["cpu"]}'
                 for t in self._targets() for n in range(1, 2 + t.get('helpers', 0))]

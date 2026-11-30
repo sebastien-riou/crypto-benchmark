@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 LIBRARIES_DIR = os.path.join(ROOT, 'crypto-libraries')
 EXTERNAL_LIBS_DIR = os.path.join(ROOT, 'external-libs_git_ignore')
 
-# The standard goals: the same meaning for every library and algorithm (README.md, "Optimization goals").
+# The standard goals: the same meaning for every library and algorithm (GOALS.md).
 # The integration of a library chooses the configuration that serves each goal best on each target, and lists
 # only the goals it has a configuration for.
 STANDARD_GOALS = {
