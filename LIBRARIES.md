@@ -8,8 +8,8 @@ A goal says what a configuration of a library is for (least RAM, least flash, fa
 | Library | `--lib` | `CRYPTO_LIB` | ML-DSA goals | ML-KEM goals | Other algorithms | Software targets |
 |---|---|---|---|---|---|---|
 | [dilithium-lowram](#dilithium-lowram) | `dilithium-lowram` | `OPEN_SOURCE` | `smallram` | | SHA-2 (libtomcrypt), with `buildit` only | every Cortex-M and RISC-V target |
-| [mldsa-native](#mldsa-native) | `mldsa-native` | `MLDSA_NATIVE` | `smallram`, `fast` | | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc` |
-| [mlkem-native](#mlkem-native) | `mlkem-native` | `MLKEM_NATIVE` | | `fast` | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc` |
+| [mldsa-native](#mldsa-native) | `mldsa-native` | `MLDSA_NATIVE` | `smallram`, `fast` | | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc` |
+| [mlkem-native](#mlkem-native) | `mlkem-native` | `MLKEM_NATIVE` | | `fast` | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc` |
 | [pqm4](#pqm4) | `pqm4` | `PQM4` | `smallram`, `fast` | `smallram`, `fast` | | Cortex-M4, M7, M33, M52, M55 |
 | [PQMicroLib-Core](#pqmicrolib-core) | `pqmicrolib` | `PQSHIELD` | `smallram`, `balanced`, `fast` | `balanced`, `fast` | SHA-2: `balanced` | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc` |
 | [PQRV](#pqrv) | `pqrv` | `PQRV` | `fast` | `fast` | | `rv32imc`, `rv32imcb` |

@@ -1,0 +1,21 @@
+:name: RV64IMAC
+:description: This script waits for GDB connection and generate output in lbmk-uart.log
+
+$name?="RV64IMAC"
+$bin ?= $CWD/build/rv64imac/crypto-benchmark.elf
+
+using sysbus
+mach create $name
+machine LoadPlatformDescription $CWD/target/rv64imac/generic.repl
+
+machine StartGdbServer 3333
+
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+
+showAnalyzer sysbus.uart
+uart CreateFileBackend $CWD/lbmk-uart.log true
+
+runMacro $reset

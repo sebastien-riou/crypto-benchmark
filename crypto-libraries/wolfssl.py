@@ -145,7 +145,9 @@ class Wolfssl:
             'rv32i',
             'rv32imc',
             'rv32imcb',
-            'rv64imc'
+            'rv64imc',
+            'rv64imac',  # PolarFire SoC E51
+            'rv64gc',  # PolarFire SoC U54
             ]
 
     @classmethod

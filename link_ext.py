@@ -21,7 +21,7 @@ def main(*,preset='minSizeRel', goal=None):
     (manifests with custom_ids()) are linked the same way, in .../<algo>/custom_<hash>/<library>/.
 
     goal: optional, recorded in goal.txt as the goal of a ./buildit run without GOAL=<goal>."""
-    targets = ['cortex-m3','cortex-m4','cortex-m7','cortex-m33','cortex-m52','cortex-m55','rv32i','rv32imc','rv32imcb','rv64imc','linux']
+    targets = ['cortex-m3','cortex-m4','cortex-m7','cortex-m33','cortex-m52','cortex-m55','rv32i','rv32imc','rv32imcb','rv64imc','rv64imac','rv64gc','linux']
     libs = ['pqcrystals-mldsa-lowram','libtomcrypt','lean-benchmark','pqrv'] #,'fpfp']
 
     # the pqmicrolib-library checkout PQMICROLIB_SRC names (crypto-libraries/pqmicrolib.py), seen from target/ext
