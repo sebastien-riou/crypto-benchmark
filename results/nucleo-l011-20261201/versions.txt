@@ -1,0 +1,13 @@
+command: python3 benchmark.py --hw-platform nucleo-l011 --cores cortex-m0plus --lib stm32pqc wolfssl --algo aes --keep-going --out notes_git_ignore/l011/aes-2
+date: 2026-12-01 16:12 +0100
+crypto-benchmark: v0.0.20-14-geb3b875-dirty, commit eb3b8756cced3efda7a3f1439188309af8d235eb
+lean-benchmark: v0.0.17
+libraries (revision, "+": with local changes):
+  stm32pqc: V5.0.0
+  wolfssl: a240b14d
+hardware platforms:
+  nucleo-l011:
+    lean-bsp 0+unknown, commit c9c80c551b258b43a5e917cfb30def0e041cc746
+    BSP nucleo-l011 0.1.0 (contract 1.8), commit e60ebf28eee0f321a9ace5630aede967b853e888552cedff141d33fc24d1068d
+    cortex-m0plus compiler: arm-none-eabi-gcc, arm-none-eabi-gcc (xPack GNU Arm Embedded GCC x86_64) 14.2.1 20241119
+cmake: cmake version 4.3.1

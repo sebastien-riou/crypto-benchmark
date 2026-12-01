@@ -1,0 +1,16 @@
+Performance in cycles.
+Implementation,Parameter set,Operation,Minimum,Average(a),Worst observed(b)
+stm32pqc-fast        , 128 , aes_cmac_verify16_tags , 10.7K , 10.7K , 10.7K
+stm32pqc-fast        , 128 , aes_cmac_verify64 , 19.1K , 19.1K , 19.1K
+stm32pqc-smallcode   , 128 , aes_cmac_verify16_tags , 10.7K , 10.7K , 10.7K
+stm32pqc-smallcode   , 128 , aes_cmac_verify64 , 19.1K , 19.1K , 19.1K
+wolfssl-smallcode    , 128 , aes_cmac_verify16_tags , 39.0K , 39.0K , 39.0K
+wolfssl-smallcode    , 128 , aes_cmac_verify64 , 77.5K , 77.5K , 77.5K
+Library revision: stm32pqc V5.0.0; wolfssl a240b14d.
+
+Memory footprint for all benchmarked operations (in KiB).
+Implementation,Level,Stack,Heap,Static RAM,Flash
+stm32pqc-fast        , 128 ,  0.69 ,  0.00 ,  0.00 ,  3.72 
+stm32pqc-smallcode   , 128 ,  0.68 ,  0.00 ,  0.00 ,  3.69 
+wolfssl-smallcode    , 128 ,  0.80 ,  0.00 ,  0.01 ,  2.53 
+

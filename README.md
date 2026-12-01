@@ -28,6 +28,8 @@ The same libraries, goals and parameter sets were measured on the smaller STM32L
 
 wolfSSL, mldsa-native and mlkem-native were also measured on 64-bit RISC-V, the two cores of the PolarFire SoC Discovery Kit (U54 and E51 at 600 MHz), in [results/mpfs-disco-kit-20261201](results/mpfs-disco-kit-20261201/README.md).
 
+AES-128 CMAC, the one algorithm that fits, was measured on the smallest board, the NUCLEO-L011K4 (Cortex-M0+, 2 KiB of RAM), in [results/nucleo-l011-20261201](results/nucleo-l011-20261201/README.md).
+
 ## Current status
 - Boards, through lean-bsp ([Benchmarking on a board](BENCHMARKING.md)):
   - STMicroelectronics NUCLEO-U5A5ZJ-Q (STM32U5A5, Cortex-M33): `nucleo-u5a5`
