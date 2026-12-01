@@ -37,7 +37,7 @@ A run that fails on the board (load, run or results) is tried again, twice by de
 - `DIR/tables.md`: the figures and tables in Markdown, as a round's README shows them;
 - `DIR/versions.txt`: the command, and the versions of crypto-benchmark, lean-benchmark, the libraries, lean-bsp, the BSP and the compiler.
 
-With several hardware platforms or core sets in one run, these file names start with `<platform>-<core set>-`. `--out DIR --tables-only` rebuilds the tables and figures from `DIR/data`, without building or running anything. A published round is reproduced by running its command again with `--out` on its folder, then `git diff`; each round's README gives its command, e.g.:
+With several hardware platforms or core sets in one run, these file names start with `<platform>-<core set>-`, or `<platform>-` when the platform's name already ends with its core set (`mpfs-disco-kit-rv64gc-mldsa.csv`). `--out DIR --tables-only` rebuilds the tables and figures from `DIR/data`, without building or running anything. A published round is reproduced by running its command again with `--out` on its folder, then `git diff`; each round's README gives its command, e.g.:
 ````
 pipenv run python benchmark.py --hw-platform nucleo-l552 --cores cortex-m33 \
     --lib wolfssl stm32pqc pqm4 mldsa-native mlkem-native --algo mldsa mlkem --out results/nucleo-l552-20261130

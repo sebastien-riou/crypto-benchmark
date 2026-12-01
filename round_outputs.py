@@ -6,7 +6,8 @@ and publishing a round"):
    - one table per algorithm over all the libraries: DIR/<algo>.csv, as format_results.py prints it;
    - for ML-DSA and ML-KEM, one figure per parameter set: DIR/<algo><pset>.svg (plot_results.py);
    - DIR/tables.md: for each parameter set its heading, its figure and its table, as a round's README shows them.
-   With several platforms or core sets in DIR/data, the names start with <platform>-<core set>-.
+   With several platforms or core sets in DIR/data, the names start with <platform>-<core set>-, or <platform>- when
+   the platform's name already ends with its core set (mpfs-disco-kit-rv64gc).
 DIR/data has a .gitignore of its own that ignores all of it: a round's folder commits the tables, the figures,
 tables.md and versions.txt. benchmark.py --out DIR --tables-only runs build() alone.
 """
@@ -85,9 +86,11 @@ def build(out_dir, sanity_tv=False, log=print):
     format_main = runpy.run_path(os.path.join(HERE, 'format_results.py'))['main']
     written, sections = [], []
     for (platform, core_set), algos in sorted(groups.items()):
-        prefix = '' if len(groups) == 1 else f'{platform}-{core_set}-'
+        # the platform's name already ends with its core set for a BSP of several targets (mpfs-disco-kit-rv64gc)
+        name = platform if platform.endswith(f'-{core_set}') else f'{platform}-{core_set}'
+        prefix = '' if len(groups) == 1 else f'{name}-'
         if len(groups) > 1:
-            sections.append(f'## {platform}, {core_set}\n')
+            sections.append(f'## {name}\n')
         for algo in sorted(algos):
             csv = os.path.join(out_dir, f'{prefix}{algo}.csv')
             with open(csv, 'w') as f:
