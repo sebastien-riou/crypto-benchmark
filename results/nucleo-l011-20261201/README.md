@@ -16,7 +16,14 @@ they have.
 
 ## Results
 
-| Goal | Library | CMAC verification, 64-byte message | 16-byte message, 17 tags | Stack | Heap | Static RAM | Flash |
+Two operations, described in [ALGORITHMS.md](../../ALGORITHMS.md#aes):
+- the CMAC verification of a 64-byte message with its correct tag;
+- a timing check: the verification of a 16-byte message against 17 tags, the correct one and 16 wrong ones, each
+  with one byte changed. A verification that stops at the first differing byte would take longer the further the
+  difference is, which lets an attacker forge a tag byte by byte. In constant time, all 16 wrong tags take the
+  same time.
+
+| Goal | Library | CMAC verification, 64-byte message | Timing check: 16-byte message, 17 tags, fewest to most cycles | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|
 | `smallcode` | stm32pqc | 19,060 (0.60 ms) | 10,692 | 700 B | 0 | 0 | 3.69 KiB |
 | `smallcode` | wolfssl | 77,504 (2.42 ms) | 38,985 to 38,993 | 824 B | 0 | 8 B | 2.53 KiB |
@@ -25,9 +32,9 @@ they have.
 
 - Times are in CPU cycles, as measured; one cycle is 31.25 ns at 32 MHz. The 5 measures of each test case gave the
   same count.
-- The second operation verifies a 16-byte message against 17 tags: the right one, and the right one with one byte
-  changed, for each of its 16 bytes. Its column gives the fewest and the most cycles over the 17. wolfSSL takes 38,985
-  cycles for the right tag and 38,993 for each of the 16 wrong ones.
+- In the timing check, stm32pqc takes the same number of cycles for all 17 tags. wolfSSL takes 38,985 cycles for the
+  right tag and 38,993 for each of the 16 wrong ones, wherever the changed byte is: it shows whether a tag is right,
+  which the result of the verification says anyway, and not where a wrong one differs.
 - Memory as in the other rounds: the deepest stack, the most heap in use at once, and what the library adds to a
   firmware built without it (static RAM; flash is code, constants and the initial values of data).
 - [aes.csv](aes.csv) has the table as `format_results.py` prints it.

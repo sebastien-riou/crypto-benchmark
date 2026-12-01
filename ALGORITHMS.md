@@ -90,8 +90,14 @@ A work in progress.
 
 - **Operations:**
   - `aes_cmac_verify64`: AES-128 CMAC verification of a 64-byte message, with the correct tag;
-  - the verification of a 16-byte message with 17 tags: the correct one, and the correct one with one byte changed,
-    for each of its 16 bytes. Comparing them shows whether the time depends on where the tag differs.
+  - `aes_cmac_verify16_tags`: the verification of a 16-byte message with 17 tags: the correct one, and the correct
+    one with one byte changed, for each of its 16 bytes. Comparing them shows whether the time depends on where the
+    tag differs.
+- **Why the 17 tags:** a verification that compares the tags byte by byte and stops at the first difference takes
+  longer the further the difference is. An attacker who can time it learns how many leading bytes of a forged tag
+  are right, and can then find a valid tag one byte at a time, without the key. A verification in constant time
+  takes the same time for the 16 wrong tags. The tables give the fewest and the most cycles over the 17: equal
+  values, or a difference between the right tag and all the wrong ones alike, show no such leak.
 
 ## SHA-2
 
