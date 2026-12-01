@@ -26,6 +26,8 @@ The other parameter sets, every operation, the split of the RAM, the versions of
 
 The same libraries, goals and parameter sets were measured on the smaller STM32L552 (NUCLEO-L552ZE-Q, Cortex-M33 at 110 MHz, 256 KiB of RAM) in [results/nucleo-l552-20261130](results/nucleo-l552-20261130/README.md).
 
+wolfSSL, mldsa-native and mlkem-native were also measured on 64-bit RISC-V, the two cores of the PolarFire SoC Discovery Kit (U54 and E51 at 600 MHz), in [results/mpfs-disco-kit-20261201](results/mpfs-disco-kit-20261201/README.md).
+
 ## Current status
 - Boards, through lean-bsp ([Benchmarking on a board](BENCHMARKING.md)):
   - STMicroelectronics NUCLEO-U5A5ZJ-Q (STM32U5A5, Cortex-M33): `nucleo-u5a5`

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="332" viewBox="0 0 640 332" role="img">
+<title>ML-DSA-87 on the PolarFire SoC (RV64GC, 600 MHz)</title>
+<rect width="640" height="332" fill="#ffffff"/>
+<text x="0.0" y="15.0" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0b0b0b" text-anchor="start" font-weight="bold">ML-DSA-87 on the PolarFire SoC (RV64GC, 600 MHz)</text>
+<text x="85.5" y="34.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="normal">Signature (ms)</text>
+<text x="85.5" y="49.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">average</text>
+<text x="236.1" y="49.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">slowest message</text>
+<text x="386.7" y="34.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="normal">RAM (KiB)</text>
+<text x="386.7" y="49.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">stack + heap + static</text>
+<text x="522.3" y="34.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="normal">Flash (KiB)</text>
+<text x="522.3" y="49.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">code and constants</text>
+<text x="0.0" y="77.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="bold">smallram</text>
+<text x="61.8" y="77.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">sorted by RAM</text>
+<line x1="85.5" y1="84" x2="85.5" y2="132" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="236.1" y1="84" x2="236.1" y2="132" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="386.7" y1="84" x2="386.7" y2="132" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="522.3" y1="84" x2="522.3" y2="132" stroke="#c3c2b7" stroke-width="1"/>
+<text x="75.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
+<path d="M85.5,90.0 H108.0 A4.0,4.0 0 0 1 112.0,94.0 V98.0 A4.0,4.0 0 0 1 108.0,102.0 H85.5 Z" fill="#2a78d6"/>
+<text x="119.0" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">37</text>
+<path d="M236.1,90.0 H255.9 A4.0,4.0 0 0 1 259.9,94.0 V98.0 A4.0,4.0 0 0 1 255.9,102.0 H236.1 Z" fill="#2a78d6"/>
+<text x="266.9" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">746</text>
+<path d="M386.7,90.0 H398.5 A4.0,4.0 0 0 1 402.5,94.0 V98.0 A4.0,4.0 0 0 1 398.5,102.0 H386.7 Z" fill="#2a78d6"/>
+<text x="409.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">22</text>
+<path d="M522.3,90.0 H550.6 A4.0,4.0 0 0 1 554.6,94.0 V98.0 A4.0,4.0 0 0 1 550.6,102.0 H522.3 Z" fill="#2a78d6"/>
+<text x="561.6" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">12</text>
+<text x="75.5" y="124.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">wolfssl</text>
+<path d="M85.5,114.0 H116.0 A4.0,4.0 0 0 1 120.0,118.0 V122.0 A4.0,4.0 0 0 1 116.0,126.0 H85.5 Z" fill="#2a78d6"/>
+<text x="127.0" y="124.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">48</text>
+<path d="M236.1,114.0 H263.3 A4.0,4.0 0 0 1 267.3,118.0 V122.0 A4.0,4.0 0 0 1 263.3,126.0 H236.1 Z" fill="#2a78d6"/>
+<text x="274.3" y="124.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">981</text>
+<path d="M386.7,114.0 H410.2 A4.0,4.0 0 0 1 414.2,118.0 V122.0 A4.0,4.0 0 0 1 410.2,126.0 H386.7 Z" fill="#2a78d6"/>
+<text x="421.2" y="124.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">39</text>
+<path d="M522.3,114.0 H570.3 A4.0,4.0 0 0 1 574.3,118.0 V122.0 A4.0,4.0 0 0 1 570.3,126.0 H522.3 Z" fill="#2a78d6"/>
+<text x="581.3" y="124.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">19</text>
+<text x="0.0" y="157.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="bold">smallcode</text>
+<text x="68.1" y="157.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">sorted by flash</text>
+<line x1="85.5" y1="164" x2="85.5" y2="188" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="236.1" y1="164" x2="236.1" y2="188" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="386.7" y1="164" x2="386.7" y2="188" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="522.3" y1="164" x2="522.3" y2="188" stroke="#c3c2b7" stroke-width="1"/>
+<text x="75.5" y="180.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">wolfssl</text>
+<path d="M85.5,170.0 H189.1 A4.0,4.0 0 0 1 193.1,174.0 V178.0 A4.0,4.0 0 0 1 189.1,182.0 H85.5 Z" fill="#2a78d6"/>
+<text x="200.1" y="180.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">148</text>
+<path d="M236.1,170.0 H333.0 A4.0,4.0 0 0 1 337.0,174.0 V178.0 A4.0,4.0 0 0 1 333.0,182.0 H236.1 Z" fill="#2a78d6"/>
+<text x="344.0" y="180.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">3170</text>
+<path d="M386.7,170.0 H410.1 A4.0,4.0 0 0 1 414.1,174.0 V178.0 A4.0,4.0 0 0 1 410.1,182.0 H386.7 Z" fill="#2a78d6"/>
+<text x="421.1" y="180.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">39</text>
+<path d="M522.3,170.0 H567.1 A4.0,4.0 0 0 1 571.1,174.0 V178.0 A4.0,4.0 0 0 1 567.1,182.0 H522.3 Z" fill="#2a78d6"/>
+<text x="578.1" y="180.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">17</text>
+<text x="0.0" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="bold">balanced</text>
+<text x="61.1" y="213.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">sorted by time</text>
+<line x1="85.5" y1="220" x2="85.5" y2="244" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="236.1" y1="220" x2="236.1" y2="244" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="386.7" y1="220" x2="386.7" y2="244" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="522.3" y1="220" x2="522.3" y2="244" stroke="#c3c2b7" stroke-width="1"/>
+<text x="75.5" y="236.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">wolfssl</text>
+<path d="M85.5,226.0 H98.2 A4.0,4.0 0 0 1 102.2,230.0 V234.0 A4.0,4.0 0 0 1 98.2,238.0 H85.5 Z" fill="#2a78d6"/>
+<text x="109.2" y="236.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">23</text>
+<path d="M236.1,226.0 H243.5 A4.0,4.0 0 0 1 247.5,230.0 V234.0 A4.0,4.0 0 0 1 243.5,238.0 H236.1 Z" fill="#2a78d6"/>
+<text x="254.5" y="236.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">358</text>
+<path d="M386.7,226.0 H449.6 A4.0,4.0 0 0 1 453.6,230.0 V234.0 A4.0,4.0 0 0 1 449.6,238.0 H386.7 Z" fill="#2a78d6"/>
+<text x="460.6" y="236.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">95</text>
+<path d="M522.3,226.0 H571.9 A4.0,4.0 0 0 1 575.9,230.0 V234.0 A4.0,4.0 0 0 1 571.9,238.0 H522.3 Z" fill="#2a78d6"/>
+<text x="582.9" y="236.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">19</text>
+<text x="0.0" y="269.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="bold">fast</text>
+<text x="30.8" y="269.0" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#898781" text-anchor="start" font-weight="normal">sorted by time</text>
+<line x1="85.5" y1="276" x2="85.5" y2="324" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="236.1" y1="276" x2="236.1" y2="324" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="386.7" y1="276" x2="386.7" y2="324" stroke="#c3c2b7" stroke-width="1"/>
+<line x1="522.3" y1="276" x2="522.3" y2="324" stroke="#c3c2b7" stroke-width="1"/>
+<text x="75.5" y="292.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">wolfssl</text>
+<path d="M85.5,282.0 H90.5 A4.0,4.0 0 0 1 94.5,286.0 V290.0 A4.0,4.0 0 0 1 90.5,294.0 H85.5 Z" fill="#2a78d6"/>
+<text x="101.5" y="292.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">12</text>
+<path d="M236.1,282.0 H238.4 A2.3,2.3 0 0 1 240.7,284.3 V291.7 A2.3,2.3 0 0 1 238.4,294.0 H236.1 Z" fill="#2a78d6"/>
+<text x="247.7" y="292.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">145</text>
+<path d="M386.7,282.0 H475.3 A4.0,4.0 0 0 1 479.3,286.0 V290.0 A4.0,4.0 0 0 1 475.3,294.0 H386.7 Z" fill="#2a78d6"/>
+<text x="486.3" y="292.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">132</text>
+<path d="M522.3,282.0 H607.7 A4.0,4.0 0 0 1 611.7,286.0 V290.0 A4.0,4.0 0 0 1 607.7,294.0 H522.3 Z" fill="#2a78d6"/>
+<text x="618.7" y="292.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">32</text>
+<text x="75.5" y="316.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
+<path d="M85.5,306.0 H97.1 A4.0,4.0 0 0 1 101.1,310.0 V314.0 A4.0,4.0 0 0 1 97.1,318.0 H85.5 Z" fill="#2a78d6"/>
+<text x="108.1" y="316.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">21</text>
+<path d="M236.1,306.0 H241.6 A4.0,4.0 0 0 1 245.6,310.0 V314.0 A4.0,4.0 0 0 1 241.6,318.0 H236.1 Z" fill="#2a78d6"/>
+<text x="252.6" y="316.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">299</text>
+<path d="M386.7,306.0 H464.9 A4.0,4.0 0 0 1 468.9,310.0 V314.0 A4.0,4.0 0 0 1 464.9,318.0 H386.7 Z" fill="#2a78d6"/>
+<text x="475.9" y="316.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">117</text>
+<path d="M522.3,306.0 H551.8 A4.0,4.0 0 0 1 555.8,310.0 V314.0 A4.0,4.0 0 0 1 551.8,318.0 H522.3 Z" fill="#2a78d6"/>
+<text x="562.8" y="316.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">12</text>
+</svg>

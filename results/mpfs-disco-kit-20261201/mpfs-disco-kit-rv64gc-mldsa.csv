@@ -1,0 +1,81 @@
+Performance for a 69-byte message and zero-length context (in million cycles).
+Implementation,Level,Operation,Minimum,Average(a),Worst observed(b)
+mldsa-native-fast    , 44 , key-exp ,  1.59 ,  1.59 ,  1.59
+mldsa-native-fast    , 44 , sign ,  2.83 ,  6.42 , 107.08
+mldsa-native-fast    , 44 , verify ,  1.70 ,  1.71 ,  1.71
+mldsa-native-fast    , 65 , key-exp ,  2.71 ,  2.71 ,  2.71
+mldsa-native-fast    , 65 , sign ,  4.33 , 10.19 , 167.38
+mldsa-native-fast    , 65 , verify ,  2.80 ,  2.80 ,  2.80
+mldsa-native-fast    , 87 , key-exp ,  4.52 ,  4.53 ,  4.55
+mldsa-native-fast    , 87 , sign ,  6.83 , 12.88 , 179.43
+mldsa-native-fast    , 87 , verify ,  4.68 ,  4.68 ,  4.69
+mldsa-native-smallram , 44 , key-exp ,  1.56 ,  1.56 ,  1.56
+mldsa-native-smallram , 44 , sign ,  2.73 ,  9.63 , 201.97
+mldsa-native-smallram , 44 , verify ,  1.67 ,  1.67 ,  1.67
+mldsa-native-smallram , 65 , key-exp ,  2.65 ,  2.65 ,  2.65
+mldsa-native-smallram , 65 , sign ,  4.19 , 17.46 , 373.28
+mldsa-native-smallram , 65 , verify ,  2.75 ,  2.75 ,  2.75
+mldsa-native-smallram , 87 , key-exp ,  4.40 ,  4.41 ,  4.43
+mldsa-native-smallram , 87 , sign ,  6.53 , 21.93 , 447.60
+mldsa-native-smallram , 87 , verify ,  4.56 ,  4.56 ,  4.56
+wolfssl-balanced     , 44 , key-exp ,  1.44 ,  1.45 ,  1.46
+wolfssl-balanced     , 44 , sign ,  2.72 ,  6.89 , 125.31
+wolfssl-balanced     , 44 , verify ,  1.61 ,  1.61 ,  1.61
+wolfssl-balanced     , 65 , key-exp ,  2.46 ,  2.46 ,  2.46
+wolfssl-balanced     , 65 , sign ,  4.16 , 11.20 , 200.19
+wolfssl-balanced     , 65 , verify ,  2.59 ,  2.60 ,  2.60
+wolfssl-balanced     , 87 , key-exp ,  3.99 ,  4.00 ,  4.01
+wolfssl-balanced     , 87 , sign ,  6.43 , 13.75 , 214.83
+wolfssl-balanced     , 87 , verify ,  4.27 ,  4.27 ,  4.27
+wolfssl-fast         , 44 , key-exp ,  1.21 ,  1.21 ,  1.21
+wolfssl-fast         , 44 , sign ,  1.84 ,  3.67 , 53.83
+wolfssl-fast         , 44 , verify ,  1.20 ,  1.20 ,  1.21
+wolfssl-fast         , 65 , key-exp ,  2.04 ,  2.04 ,  2.04
+wolfssl-fast         , 65 , sign ,  2.84 ,  5.70 , 82.12
+wolfssl-fast         , 65 , verify ,  1.98 ,  1.99 ,  1.99
+wolfssl-fast         , 87 , key-exp ,  3.41 ,  3.41 ,  3.42
+wolfssl-fast         , 87 , sign ,  4.55 ,  7.41 , 87.14
+wolfssl-fast         , 87 , verify ,  3.38 ,  3.39 ,  3.39
+wolfssl-smallcode    , 44 , key-exp ,  6.44 ,  6.50 ,  6.55
+wolfssl-smallcode    , 44 , sign ,  8.51 , 34.26 , 741.15
+wolfssl-smallcode    , 44 , verify ,  6.41 ,  6.41 ,  6.41
+wolfssl-smallcode    , 65 , key-exp , 11.58 , 11.58 , 11.59
+wolfssl-smallcode    , 65 , sign , 14.09 , 67.46 , 1497.00
+wolfssl-smallcode    , 65 , verify , 11.03 , 11.04 , 11.04
+wolfssl-smallcode    , 87 , key-exp , 19.31 , 19.39 , 19.48
+wolfssl-smallcode    , 87 , sign , 23.87 , 89.03 , 1902.01
+wolfssl-smallcode    , 87 , verify , 19.05 , 19.06 , 19.06
+wolfssl-smallram     , 44 , key-exp ,  1.44 ,  1.45 ,  1.46
+wolfssl-smallram     , 44 , sign ,  3.17 , 11.31 , 237.80
+wolfssl-smallram     , 44 , verify ,  1.61 ,  1.61 ,  1.61
+wolfssl-smallram     , 65 , key-exp ,  2.46 ,  2.46 ,  2.46
+wolfssl-smallram     , 65 , sign ,  5.11 , 21.72 , 466.85
+wolfssl-smallram     , 65 , verify ,  2.59 ,  2.60 ,  2.60
+wolfssl-smallram     , 87 , key-exp ,  3.99 ,  4.01 ,  4.02
+wolfssl-smallram     , 87 , sign ,  8.32 , 28.51 , 588.31
+wolfssl-smallram     , 87 , verify ,  4.27 ,  4.27 ,  4.28
+(a): Match long term average for sign.
+(b): Probability of occurrence is 2^-36 for sign.
+Library revision: mldsa-native ea97cc79; wolfssl a240b14d.
+
+Memory footprint for all benchmarked operations (in KiB).
+Implementation,Level,Stack,Heap,Static RAM,Flash
+mldsa-native-fast    , 44 , 49.03 ,  0.00 ,  3.79 , 11.74 
+mldsa-native-fast    , 65 , 73.16 ,  0.00 ,  5.85 , 11.91 
+mldsa-native-fast    , 87 , 109.58 ,  0.00 ,  7.32 , 11.97 
+mldsa-native-smallram , 44 , 11.11 ,  0.00 ,  3.79 , 11.66 
+mldsa-native-smallram , 65 , 12.88 ,  0.00 ,  5.85 , 11.19 
+mldsa-native-smallram , 87 , 15.12 ,  0.00 ,  7.32 , 11.53 
+wolfssl-balanced     , 44 ,  2.13 , 31.16 , 10.88 , 19.16 
+wolfssl-balanced     , 65 ,  2.13 , 50.16 , 10.88 , 19.16 
+wolfssl-balanced     , 87 ,  2.13 , 82.16 , 10.88 , 19.16 
+wolfssl-fast         , 44 ,  2.89 , 49.00 , 10.88 , 31.95 
+wolfssl-fast         , 65 ,  2.89 , 76.00 , 10.88 , 31.95 
+wolfssl-fast         , 87 ,  2.89 , 118.00 , 10.88 , 31.94 
+wolfssl-smallcode    , 44 ,  1.98 , 15.16 , 10.88 , 17.43 
+wolfssl-smallcode    , 65 ,  1.98 , 20.16 , 10.88 , 17.43 
+wolfssl-smallcode    , 87 ,  1.98 , 26.16 , 10.88 , 17.42 
+wolfssl-smallram     , 44 ,  2.10 , 15.16 , 10.88 , 18.58 
+wolfssl-smallram     , 65 ,  2.10 , 20.16 , 10.88 , 18.58 
+wolfssl-smallram     , 87 ,  2.10 , 26.16 , 10.88 , 18.58 
+

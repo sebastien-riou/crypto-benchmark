@@ -1,0 +1,12 @@
+command: python3 benchmark.py --hw-platform mpfs-disco-kit --cores rv64imac --lib wolfssl --algo mldsa --goal smallcode --sync-timeout 30 --out notes_git_ignore/mpfs/rerun-e51-smallcode --keep-going
+date: 2026-12-01 10:12 +0100
+crypto-benchmark: v0.0.20-12-g7e2e953, commit 7e2e9532a35227f54e8611f52cf4f0b8174e8a73
+lean-benchmark: v0.0.16
+libraries (revision, "+": with local changes):
+  wolfssl: a240b14d
+hardware platforms:
+  mpfs-disco-kit-rv64imac:
+    lean-bsp 0+unknown, commit e4b2a04ec36ae8467884e282eb3abaf74bdfdaca
+    BSP mpfs-disco-kit 0.1.0 (contract 1.8), commit 61f50ce4df43cc6b53462beeb96a13d0b734d0be
+    e51 compiler: riscv-none-elf-gcc, riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 15.2.0
+cmake: cmake version 4.3.1

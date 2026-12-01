@@ -1,0 +1,18 @@
+command: python3 benchmark.py --hw-platform mpfs-disco-kit --cores rv64imac rv64gc --lib mldsa-native mlkem-native wolfssl --algo mldsa mlkem --sync-timeout 30 --out notes_git_ignore/mpfs/round-1 --keep-going
+date: 2026-12-01 09:17 +0100
+crypto-benchmark: v0.0.20-10-gcf4b27e, commit cf4b27e56b0fc27fde9a2429e608f610bade4930
+lean-benchmark: v0.0.15
+libraries (revision, "+": with local changes):
+  mldsa-native: ea97cc79
+  mlkem-native: def37022
+  wolfssl: a240b14d
+hardware platforms:
+  mpfs-disco-kit-rv64imac:
+    lean-bsp 0+unknown, commit 887f84dd3e1e3ee46945dc10e5b75ab8477133a3
+    BSP mpfs-disco-kit 0.1.0 (contract 1.7), commit ea0821ba3d9ea8383fae855dfa301c01b6c9ded4
+    e51 compiler: riscv-none-elf-gcc, riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 15.2.0
+  mpfs-disco-kit-rv64gc:
+    lean-bsp 0+unknown, commit 887f84dd3e1e3ee46945dc10e5b75ab8477133a3
+    BSP mpfs-disco-kit 0.1.0 (contract 1.7), commit ea0821ba3d9ea8383fae855dfa301c01b6c9ded4
+    u54 compiler: riscv-none-elf-gcc, riscv-none-elf-gcc (xPack GNU RISC-V Embedded GCC x86_64) 15.2.0
+cmake: cmake version 4.3.1

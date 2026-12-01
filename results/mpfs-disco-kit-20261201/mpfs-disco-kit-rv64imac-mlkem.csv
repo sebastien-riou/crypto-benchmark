@@ -1,0 +1,90 @@
+Performance on the test vectors of BTVG-MLKEM (in million cycles).
+Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)
+mlkem-native-fast    , 512 , key-exp , 0.899 , 0.902 , 0.965
+mlkem-native-fast    , 512 , encaps , 1.082 , 1.085 , 1.148
+mlkem-native-fast    , 512 , decaps , 1.449 , 1.452 , 1.514
+mlkem-native-fast    , 512 , decaps-reject , 1.449 , 1.452 , 1.514
+mlkem-native-fast    , 768 , key-exp , 1.453 , 1.457 , 1.535
+mlkem-native-fast    , 768 , encaps , 1.693 , 1.697 , 1.775
+mlkem-native-fast    , 768 , decaps , 2.183 , 2.188 , 2.265
+mlkem-native-fast    , 768 , decaps-reject , 2.183 , 2.188 , 2.265
+mlkem-native-fast    , 1024 , key-exp , 2.194 , 2.200 , 2.292
+mlkem-native-fast    , 1024 , encaps , 2.473 , 2.479 , 2.571
+mlkem-native-fast    , 1024 , decaps , 3.104 , 3.110 , 3.202
+mlkem-native-fast    , 1024 , decaps-reject , 3.104 , 3.110 , 3.202
+wolfssl-balanced     , 512 , key-exp , 0.864 , 0.867 , 0.931
+wolfssl-balanced     , 512 , encaps , 0.935 , 0.938 , 1.002
+wolfssl-balanced     , 512 , decaps , 1.317 , 1.320 , 1.384
+wolfssl-balanced     , 512 , decaps-reject , 1.317 , 1.320 , 1.384
+wolfssl-balanced     , 768 , key-exp , 1.421 , 1.426 , 1.506
+wolfssl-balanced     , 768 , encaps , 1.514 , 1.519 , 1.599
+wolfssl-balanced     , 768 , decaps , 2.038 , 2.043 , 2.122
+wolfssl-balanced     , 768 , decaps-reject , 2.038 , 2.043 , 2.122
+wolfssl-balanced     , 1024 , key-exp , 2.178 , 2.186 , 2.280
+wolfssl-balanced     , 1024 , encaps , 2.289 , 2.297 , 2.391
+wolfssl-balanced     , 1024 , decaps , 2.966 , 2.973 , 3.067
+wolfssl-balanced     , 1024 , decaps-reject , 2.965 , 2.973 , 3.067
+wolfssl-fast         , 512 , key-exp , 0.735 , 0.740 , 0.807
+wolfssl-fast         , 512 , encaps , 0.799 , 0.805 , 0.871
+wolfssl-fast         , 512 , decaps , 1.059 , 1.065 , 1.132
+wolfssl-fast         , 512 , decaps-reject , 1.059 , 1.065 , 1.132
+wolfssl-fast         , 768 , key-exp , 1.245 , 1.254 , 1.336
+wolfssl-fast         , 768 , encaps , 1.354 , 1.362 , 1.445
+wolfssl-fast         , 768 , decaps , 1.712 , 1.720 , 1.803
+wolfssl-fast         , 768 , decaps-reject , 1.712 , 1.720 , 1.803
+wolfssl-fast         , 1024 , key-exp , 1.972 , 1.984 , 2.082
+wolfssl-fast         , 1024 , encaps , 2.084 , 2.096 , 2.194
+wolfssl-fast         , 1024 , decaps , 2.538 , 2.550 , 2.647
+wolfssl-fast         , 1024 , decaps-reject , 2.538 , 2.550 , 2.647
+wolfssl-smallcode    , 512 , key-exp , 4.266 , 4.274 , 4.837
+wolfssl-smallcode    , 512 , encaps , 4.209 , 4.217 , 4.781
+wolfssl-smallcode    , 512 , decaps , 5.345 , 5.353 , 5.918
+wolfssl-smallcode    , 512 , decaps-reject , 5.345 , 5.353 , 5.918
+wolfssl-smallcode    , 768 , key-exp , 6.799 , 6.814 , 7.509
+wolfssl-smallcode    , 768 , encaps , 7.016 , 7.031 , 7.726
+wolfssl-smallcode    , 768 , decaps , 8.663 , 8.677 , 9.373
+wolfssl-smallcode    , 768 , decaps-reject , 8.662 , 8.677 , 9.373
+wolfssl-smallcode    , 1024 , key-exp , 10.870 , 10.895 , 11.728
+wolfssl-smallcode    , 1024 , encaps , 11.107 , 11.131 , 11.964
+wolfssl-smallcode    , 1024 , decaps , 13.289 , 13.313 , 14.146
+wolfssl-smallcode    , 1024 , decaps-reject , 13.289 , 13.313 , 14.146
+wolfssl-smallram     , 512 , key-exp , 0.862 , 0.865 , 0.929
+wolfssl-smallram     , 512 , encaps , 0.940 , 0.944 , 1.007
+wolfssl-smallram     , 512 , decaps , 1.321 , 1.324 , 1.388
+wolfssl-smallram     , 512 , decaps-reject , 1.321 , 1.324 , 1.388
+wolfssl-smallram     , 768 , key-exp , 1.418 , 1.423 , 1.502
+wolfssl-smallram     , 768 , encaps , 1.523 , 1.528 , 1.607
+wolfssl-smallram     , 768 , decaps , 2.045 , 2.050 , 2.129
+wolfssl-smallram     , 768 , decaps-reject , 2.045 , 2.050 , 2.129
+wolfssl-smallram     , 1024 , key-exp , 2.172 , 2.180 , 2.273
+wolfssl-smallram     , 1024 , encaps , 2.303 , 2.310 , 2.404
+wolfssl-smallram     , 1024 , decaps , 2.975 , 2.983 , 3.077
+wolfssl-smallram     , 1024 , decaps-reject , 2.975 , 2.983 , 3.077
+(a): Minimum on the best case: no extra SHAKE128 block for the matrix A and few SampleNTT iterations.
+(b): Mean over the average set: keys with the long term average cost of the matrix A.
+(c): Maximum on the worst cases: the most extra SHAKE128 blocks for the matrix A.
+Test vectors of BTVG-MLKEM (https://github.com/sebastien-riou/BTVG-MLKEM):
+ML-KEM-512: mlkem512-n32-h2F3BDE49; best case probability 2^-28.18; worst case 4 extra blocks (tier 1 probability 2^-27.63).
+ML-KEM-768: mlkem768-n42-h523BACDC; best case probability 2^-28.12; worst case 5 extra blocks (tier 1 probability 2^-27.60).
+ML-KEM-1024: mlkem1024-n17-hFD044788; best case probability 2^-28.37; worst case 6 extra blocks (tier 1 probability 2^-28.58).
+decaps-reject: decapsulation of an invalid ciphertext (implicit rejection).
+Library revision: mlkem-native def37022; wolfssl a240b14d.
+
+Memory footprint for all benchmarked operations (in KiB).
+Implementation,Level,Stack,Heap,Static RAM,Flash
+mlkem-native-fast    , 1024 , 26.34 ,  0.00 ,  0.00 ,  8.09 
+mlkem-native-fast    , 512 , 13.33 ,  0.00 ,  0.00 ,  7.77 
+mlkem-native-fast    , 768 , 19.36 ,  0.00 ,  0.00 ,  7.78 
+wolfssl-balanced     , 1024 ,  8.99 ,  0.00 ,  5.01 , 11.53 
+wolfssl-balanced     , 512 ,  8.99 ,  0.00 ,  5.01 , 11.52 
+wolfssl-balanced     , 768 ,  8.99 ,  0.00 ,  5.01 , 11.53 
+wolfssl-fast         , 1024 ,  1.48 , 17.03 ,  8.08 , 24.29 
+wolfssl-fast         , 512 ,  1.48 ,  7.25 ,  8.08 , 24.28 
+wolfssl-fast         , 768 ,  1.48 , 11.56 ,  8.08 , 24.29 
+wolfssl-smallcode    , 1024 ,  8.87 ,  0.00 ,  5.01 , 10.38 
+wolfssl-smallcode    , 512 ,  8.87 ,  0.00 ,  5.01 , 10.37 
+wolfssl-smallcode    , 768 ,  8.87 ,  0.00 ,  5.01 , 10.38 
+wolfssl-smallram     , 1024 ,  1.46 ,  7.53 ,  8.08 , 16.66 
+wolfssl-smallram     , 512 ,  1.46 ,  3.75 ,  8.08 , 16.65 
+wolfssl-smallram     , 768 ,  1.46 ,  5.56 ,  8.08 , 16.66 
+
