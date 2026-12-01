@@ -127,16 +127,23 @@ uint64_t LBMK_get_cpu_timestamp() {
     cb_pmu_timing = false;
     return cycles;
 }
-#elif defined(LEAN_BSP_CYCLE_COUNT64)
+#elif defined(LEAN_BSP_CYCLE_COUNT64) && !defined(CB_CYCLE_COUNT32)
+/* CB_CYCLE_COUNT32 (an experiment: CB_LBSP_DEFINES="CB_CYCLE_COUNT32=1") keeps the 32-bit count where this one exists,
+ * to check the host's correction of counter wraps (lean-benchmark's lean_benchmark.py) against the 64-bit figures */
 /* the board's full 64-bit count (contract 1.8, primitive cpu_cycle_counter64: the PolarFire SoC's mcycle), the same
  * counter as bsp_cycle_count: lean-benchmark (since v0.0.16) then times calls longer than 2^32 cycles, such as a 7.7 s
  * ML-DSA-87 signature on the E51 at 600 MHz */
 uint64_t LBMK_get_cpu_timestamp() { return bsp_cycle_count64(); }
 unsigned int LBMK_cpu_timestamp_bits() { return 64; }
 #else
-/* a 32-bit count on the other boards: lean-benchmark computes durations modulo 2^32, which handles one wrap */
+/* a 32-bit count on the other boards: lean-benchmark computes durations modulo 2^32, right for a call shorter than
+ * 2^32 cycles, even if the counter passes through zero during it */
 uint64_t LBMK_get_cpu_timestamp() { return bsp_cycle_count(); }
 #endif
+
+/* the counter's rate, the same for bsp_cycle_count and bsp_cycle_count64 (contract): with it, lean-benchmark's host
+ * checks each reading against its own timing, and corrects a 32-bit count that wrapped during a call */
+uint64_t LBMK_cpu_timestamp_hz() { return bsp_cpu_freq_hz(); }
 
 void LBMK_clear_caches() { bsp_clear_caches(); }
 

@@ -109,6 +109,13 @@ def build(out_dir, sanity_tv=False, log=print):
                 alt = plot_results.draw(csv, pset, title, os.path.join(out_dir, svg), mhz)
                 written.append(os.path.join(out_dir, svg))
                 sections.append(f'### {name}\n\n![{alt}]({svg})\n\n{plot_results.table(perf, mem, pset, algo)}\n')
+            # the readings the host corrected for cycle counter wraps, or found doubtful (format_results.py's notes):
+            # under the algorithm's tables, where a reader of the round sees them
+            with open(csv) as f:
+                wraps = [line.strip() for line in f if line.startswith(('Corrected for cycle counter wraps',
+                                                                        'Possible cycle counter wraps'))]
+            if wraps:
+                sections.append('\n'.join(f'*{w}*' for w in wraps) + '\n')
     md = os.path.join(out_dir, 'tables.md')
     with open(md, 'w') as f:
         f.write('\n'.join(sections))

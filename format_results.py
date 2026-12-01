@@ -381,6 +381,8 @@ def main(args_target,args_algo,format,*,
          file=None):
     
     libs = {}
+    wraps_corrected = set() # rows whose reading the host corrected for cycle counter wraps (notes)
+    wraps_ambiguous = set()
     # ML-KEM: name of the test vectors of each reported (implementation, parameter set)
     tv_names = {}
 
@@ -523,7 +525,11 @@ def main(args_target,args_algo,format,*,
             for r in results:
                 info=r['setup info']
                 case_index=r.get('case_index',0)
-                cycles = get_field(r['data'],'cycles')
+                # a counter wrap the host found during the run (lean-benchmark's lean_benchmark.py, since v0.0.17):
+                # its corrected reading, and the row is listed in a note
+                cycles = [t.get('cycles corrected', t['cycles']) for t in r['data']]
+                corrected = any('cycles corrected' in t for t in r['data'])
+                ambiguous = any('counter wraps' in t and t['counter wraps'] is None for t in r['data'])
                 min_cycles = min(cycles)
                 max_cycles = max(cycles)
                 ave_cycles = math.ceil(sum(cycles)/len(cycles))
@@ -546,7 +552,8 @@ def main(args_target,args_algo,format,*,
                     if case_index >= len(tv_record['cases']):
                         raise RuntimeError(f'{p}: test case {case_index} is not in {tv_record["name"]}')
                     role = tv_record['cases'][case_index]['role']
-                consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role})
+                consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role,
+                                                  'corrected':corrected,'ambiguous':ambiguous})
             # stack and heap of the parameter set: the most any operation uses. The heap figure of an operation is
             # the most it had allocated at one time (common/lbmk_heap.c), so they do not add up.
             ms = 0
@@ -603,6 +610,10 @@ def main(args_target,args_algo,format,*,
                         operation = setup_to_report[value['setup']]
                     else:
                         operation = value['setup']
+                    if any(v['corrected'] for v in val):
+                        wraps_corrected.add(f'{full_name} {pset} {operation}')
+                    if any(v['ambiguous'] for v in val):
+                        wraps_ambiguous.add(f'{full_name} {pset} {operation}')
                     libs[full_name][pset][operation] = {
                                 'min_cycles':min_cycles,
                                 'max_cycles':max_cycles,
@@ -659,6 +670,12 @@ def main(args_target,args_algo,format,*,
     # A goal built with options is not a standard goal: its rows read '<library>-custom[n]', and a note gives
     # the goal it starts from and the options. No comma in the notes: they are lines of the CSV file.
     notes = ''
+    # the rows with a reading the host corrected for counter wraps, or found doubtful (lean-benchmark's check of each
+    # reading against its own timing): a 32-bit cycle counter gives durations modulo 2^32
+    if wraps_corrected:
+        notes += f'Corrected for cycle counter wraps from the host\'s timing: {"; ".join(sorted(wraps_corrected))}.\n'
+    if wraps_ambiguous:
+        notes += f'Possible cycle counter wraps not corrected (the host\'s timing disagreed across the trials): {"; ".join(sorted(wraps_ambiguous))}.\n'
     for n,full_name in enumerate(sorted(customs), start=1):
         lib,goal,goal_opts = customs[full_name]
         display_name = f'{lib}-{goals_module.CUSTOM}[{n}]'

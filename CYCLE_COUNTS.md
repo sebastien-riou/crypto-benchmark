@@ -15,10 +15,13 @@ lean-benchmark times each call of an operation (`LBMK_timeit`):
 Each operation runs 5 times on each test case; the tables give the minimum, the average and the maximum. On the
 lean-bsp boards, interrupts are masked while the benchmark runs, so no handler runs inside a timed call.
 
-A duration is computed modulo the width of the counter (`LBMK_cpu_timestamp_bits()`, 32 bits unless the platform
-declares more), which handles one wrap of the counter. With a 32-bit counter, one call can therefore last at most
-2^32 cycles: 26.8 s at 160 MHz, 7.2 s at 600 MHz. A platform with a 64-bit counter has no such limit (lean-benchmark
-v0.0.16 and later).
+A duration is computed modulo 2^bits, where bits is the width of the counter (`LBMK_cpu_timestamp_bits()`, 32 unless
+the platform declares more): it is right whenever the call lasts less than 2^bits cycles, even if the counter passes
+through zero during it. With a 32-bit counter, a call must therefore last less than 2^32 cycles, 26.8 s at 160 MHz
+or 7.2 s at 600 MHz; a longer one reads its duration modulo 2^32, with nothing to show it. A platform with a 64-bit
+counter has no such limit (lean-benchmark v0.0.16 and later).
+
+On a board, the host checks each reading against its own timing (lean-benchmark v0.0.17 and later): the device sends each trial's reading right after the trial, at the rate its board package gives (`bsp_cpu_freq_hz()`), so the time the host sees pass tells how many periods of 2^32 cycles a reading lost. Such a reading is corrected, exactly since its low bits are right, and the tables list it in a note ("Corrected for cycle counter wraps from the host's timing"). When the trials of one test case disagree, nothing is corrected and the tables list a possible wrap. Logs read afterwards, such as Renode's, are not checked.
 
 The tables are in millions of cycles. The figures convert them to milliseconds with the frequency the board reports
 (the `frequency_mhz` info field).
