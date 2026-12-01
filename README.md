@@ -69,6 +69,7 @@ pipenv run python benchmark.py --hw-platform pico2 --cores rv32imcb --lib pqrv -
 | [ALGORITHMS.md](ALGORITHMS.md) | the algorithms, their test vectors, and how their results are reported |
 | [LIBRARIES.md](LIBRARIES.md) | the libraries integrated, and what each of their goals selects |
 | [EXTERNAL_LIBRARIES.md](EXTERNAL_LIBRARIES.md) | benchmarking a library kept outside this repository |
+| [CYCLE_COUNTS.md](CYCLE_COUNTS.md) | how cycle counts are measured, and the counter of each architecture |
 | [MEASURES.md](MEASURES.md) | how footprints are computed, and the instructions with data-dependent timing |
 | [RENODE.md](RENODE.md) | benchmarking without a board, in Renode, and its raw results |
 | [DEBUGGING.md](DEBUGGING.md) | debugging a firmware in Renode or as a Linux program |

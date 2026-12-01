@@ -56,6 +56,12 @@ uint64_t LBMK_get_cpu_timestamp(){
 	return mcycle;
 }
 
+//the full 64-bit mcycle: lean-benchmark then measures calls longer than 2^32 cycles (by default it takes the counter
+//for a 32-bit one and computes durations modulo 2^32)
+unsigned int LBMK_cpu_timestamp_bits(){
+	return 64;
+}
+
 //heap use for lean-benchmark: ../../common/lbmk_heap.c (CMakeLists.txt)
 
 //newlib's malloc gets its memory from _sbrk (libnosys is not linked because of -nostdlib)

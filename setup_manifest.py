@@ -3,7 +3,7 @@ CORE = [
         "name": "lean-benchmark",
         "host": "github",
         "path": "sebastien-riou/lean-benchmark",
-        "default_tag": "v0.0.15",
+        "default_tag": "v0.0.16",
         "recurse_submodules": True,
         "build": ["./build-all-targets debug", "./build-all-targets minSizeRel"],
     },
@@ -136,7 +136,7 @@ ADDONS = {
             "name": "lean-bsp-mpfs-disco-kit",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-mpfs-disco-kit",
-            "commit": "ea0821ba3d9ea8383fae855dfa301c01b6c9ded4",
+            "commit": "61f50ce4df43cc6b53462beeb96a13d0b734d0be",
             "helper_module": "mpfs-disco-kit",
             "setup": None,
         },
@@ -149,7 +149,7 @@ LEAN_BSP = {
     "name": "lean-bsp",
     "host": "github",
     "path": "sebastien-riou/lean-bsp",
-    "commit": "887f84dd3e1e3ee46945dc10e5b75ab8477133a3",
+    "commit": "e4b2a04ec36ae8467884e282eb3abaf74bdfdaca",
     "build": ["pipx install --editable ."],
 }
 

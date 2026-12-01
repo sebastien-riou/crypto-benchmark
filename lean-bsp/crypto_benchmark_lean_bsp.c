@@ -127,8 +127,14 @@ uint64_t LBMK_get_cpu_timestamp() {
     cb_pmu_timing = false;
     return cycles;
 }
+#elif defined(LEAN_BSP_CYCLE_COUNT64)
+/* the board's full 64-bit count (contract 1.8, primitive cpu_cycle_counter64: the PolarFire SoC's mcycle), the same
+ * counter as bsp_cycle_count: lean-benchmark (since v0.0.16) then times calls longer than 2^32 cycles, such as a 7.7 s
+ * ML-DSA-87 signature on the E51 at 600 MHz */
+uint64_t LBMK_get_cpu_timestamp() { return bsp_cycle_count64(); }
+unsigned int LBMK_cpu_timestamp_bits() { return 64; }
 #else
-/* 32 bits on every board: lean-benchmark keeps the difference of two readings in 32 bits */
+/* a 32-bit count on the other boards: lean-benchmark computes durations modulo 2^32, which handles one wrap */
 uint64_t LBMK_get_cpu_timestamp() { return bsp_cycle_count(); }
 #endif
 

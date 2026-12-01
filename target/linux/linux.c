@@ -177,6 +177,11 @@ void delay_ms(unsigned int ms){
 uint64_t LBMK_get_cpu_timestamp(){
   return __rdtsc();
 }
+//the time stamp counter is 64 bits wide: lean-benchmark then measures calls longer than 2^32 ticks (by default it
+//takes the counter for a 32-bit one and computes durations modulo 2^32)
+unsigned int LBMK_cpu_timestamp_bits(){
+  return 64;
+}
 //heap use for lean-benchmark: ../../common/lbmk_heap.c (CMakeLists.txt)
 void randombytes(uint8_t *out, size_t outlen) {
   printf("ERROR: randombytes called\n");

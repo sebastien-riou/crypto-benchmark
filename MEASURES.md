@@ -1,7 +1,8 @@
 # Measures
 
 How the footprint of a library is computed, and the report of the instructions whose timing can depend on
-their operands. What the benchmark of each algorithm measures is in [ALGORITHMS.md](ALGORITHMS.md).
+their operands. What the benchmark of each algorithm measures is in [ALGORITHMS.md](ALGORITHMS.md); how cycles are
+counted on each architecture, in [CYCLE_COUNTS.md](CYCLE_COUNTS.md).
 
 ## Benchmark memory footprints
 The performance benchmark is reporting the dynamic memory usage (stack, heap).
