@@ -290,11 +290,23 @@ static void cb_reg_snapshot(void) {
 }
 #endif
 
+/* v in decimal, ending at the end of buf, without snprintf: on a 16 KiB flash (the STM32L011) newlib's formatted
+ * output takes about 2 KiB, more than the firmware has to spare */
+static const char *decimal(char buf[12], uint32_t v) {
+    char *p = buf + 11;
+    *p = '\0';
+    do {
+        *--p = (char)('0' + v % 10u);
+        v /= 10u;
+    } while (v);
+    return p;
+}
+
 int app_main(void) {
     LBMK_init_leancom();  /* waits for the host's handshake */
     LBMK_println("crypto-benchmark on " CB_HW_PLATFORM);
-    char frequency_mhz[12];
-    snprintf(frequency_mhz, sizeof frequency_mhz, "%lu", (unsigned long)(bsp_cpu_freq_hz() / 1000000u));
+    char frequency_mhz_digits[12];
+    const char *frequency_mhz = decimal(frequency_mhz_digits, bsp_cpu_freq_hz() / 1000000u);
     const char *hw_info[] = {
         "hw_platform", CB_HW_PLATFORM,
         "frequency_mhz", frequency_mhz,

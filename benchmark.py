@@ -290,8 +290,9 @@ if __name__ == '__main__':
     )
     parser.add_argument(
         '--keep-going', action='store_true',
-        help='A run that still fails after its tries is reported and left out, and the others go on: benchmark.py '
-             'then exits with an error at the end. Without it, the first such run stops benchmark.py'
+        help='A run that still fails after its tries, or whose firmware does not build for the board (too large), is '
+             'reported and left out, and the others go on: benchmark.py then exits with an error at the end. Without '
+             'it, the first such run stops benchmark.py'
     )
 
     args = parser.parse_args()
@@ -706,6 +707,8 @@ if __name__ == '__main__':
                             logging.info(f'{lib['name']} runs only on an STM32, {hwp_name} is not one: skipped')
                             continue
                         lib_build_params.append(f'STM32PQC_FAMILY={stm32_family}')
+                    # optional: build parameters of the board (e.g. a smaller stack window for little RAM)
+                    lib_build_params += getattr(hwp, 'build_params', [])
                     if psets is None:
                         all_psets = algorithms_catalog[algo].psets()
                     else:
@@ -744,7 +747,16 @@ if __name__ == '__main__':
                             out,res = tool(None, './buildit',f'on/{swt}',algo,pset_code,lib_codename,*build_params,*lib_build_params,*buildit_options)
                             
                             logging.info('build firmware')
-                            process_cmd(call_accepted(hwp.build_cmd, swt, core_set=core_set),hwp_path)
+                            what = f'{hwp_name}, {core_set}, {lib['name']}, {algo}, {goal}, {pset}'
+                            try:
+                                process_cmd(call_accepted(hwp.build_cmd, swt, core_set=core_set),hwp_path)
+                            except (RuntimeError, subprocess.CalledProcessError):
+                                # the board's firmware does not build: typically, it does not fit the board's memory
+                                if not args.keep_going:
+                                    raise
+                                logging.error(f'{what}: the firmware does not build for the board (too large?): left out')
+                                failures.append(f'{what}: the firmware does not build for the board (too large?)')
+                                continue
 
                             expected = {'algo': algo, 'pset': str(pset_code), 'crypto_lib': lib_codename,
                                         'goal': goal, 'goal_opts': opts_str, 'cores': core_set}
@@ -768,11 +780,10 @@ if __name__ == '__main__':
                                         break
                                     logging.warning(f'the run failed: try {attempt + 1} of {args.retries + 1}')
                             if failure:
-                                what = f'{hwp_name}, {core_set}, {lib['name']}, {algo}, {goal}, {pset}'
                                 if not args.keep_going:
                                     logging.error(f'{what}: failed {attempt} times')
                                     exit(failure.code)
-                                failures.append(f'{what}: {failure}')
+                                failures.append(f'{what}: failed {attempt} times on the board: {failure}')
                                 continue
 
                             # build stub target for static memory sizes
@@ -818,7 +829,7 @@ if __name__ == '__main__':
                     out_files.append(file_name)
     logging.info(f'All benchmark done, see output files:\n\t{'\n\t'.join(out_files)}')
     if failures:
-        logging.error(f'{len(failures)} run(s) failed {args.retries + 1} times, left out:\n\t' + '\n\t'.join(failures))
+        logging.error(f'{len(failures)} run(s) left out:\n\t' + '\n\t'.join(failures))
     if args.out:
         if args.dry_run:
             logging.info(f'--out: the round would go to {args.out}')

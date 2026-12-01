@@ -22,6 +22,12 @@
 #define LL_RCC_AHB1RSTR (*(volatile uint32_t *)0x40021028u)
 #define LL_RCC_AHB1ENR  (*(volatile uint32_t *)0x40021048u)
 #define LL_RCC_AHB1_CRC (1u << 12)
+#elif defined(STM32PQC_FAMILY_L0)
+//STM32L0: RCC at 0x40021000. The CRC unit is on the AHB, bit 12 of both the reset register (AHBRSTR, offset 0x20) and
+//the clock enable register (AHBENR, offset 0x30), from ST's stm32l011xx.h.
+#define LL_RCC_AHB1RSTR (*(volatile uint32_t *)0x40021020u)
+#define LL_RCC_AHB1ENR  (*(volatile uint32_t *)0x40021030u)
+#define LL_RCC_AHB1_CRC (1u << 12)
 #endif
 
 __attribute__((weak)) cmox_init_retval_t cmox_ll_init(void *pArg)

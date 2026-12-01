@@ -6,6 +6,7 @@ class Stm32pqc:
         # cmake/stm32_cryptographic.cmake. There is no Cortex-M52 library.
         # The library runs only on STM32 devices.
         return [
+            'cortex-m0plus',  # AES only: ST's library for this core has no ML-KEM or ML-DSA
             'cortex-m3',
             'cortex-m4',
             'cortex-m7',
@@ -17,6 +18,11 @@ class Stm32pqc:
             #'rv32imcb',
             #'rv64imc'
             ]
+
+    @staticmethod
+    def supports_algo(sw_target, algo):
+        # ST's library for the Cortex-M0 and M0+ (libSTM32Cryptographic_CM0_CM0PLUS.a) has no ML-KEM or ML-DSA
+        return sw_target != 'cortex-m0plus' or algo == 'aes'
 
     @staticmethod
     def algorithms():

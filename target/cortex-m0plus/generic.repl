@@ -1,0 +1,19 @@
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x00080000
+
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x00200000
+
+nvic0: IRQControllers.NVIC @ {
+    sysbus new Bus.BusPointRegistration { address: 0xe000e000; cpu: cpu }
+}
+    -> cpu@0
+    // the SysTick counts the cycles here (target/cortex-m0plus/hal.c): no DWT on a Cortex-M0+
+    systickFrequency: 72000000
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic0
+
+uart: UART.LiteX_UART @ sysbus 0x60001800
+    -> nvic0@15

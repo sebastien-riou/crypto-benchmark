@@ -35,6 +35,7 @@ wolfSSL, mldsa-native and mlkem-native were also measured on 64-bit RISC-V, the 
   - Nuvoton NuMaker-M5531 (M5531, Cortex-M55): `numaker-m5531`
   - Raspberry Pi Pico 2 (RP2350, Cortex-M33 and Hazard3): `pico2`
   - Microchip PolarFire SoC Discovery Kit (MPFS095T, RV64 E51 and U54): `mpfs-disco-kit`
+  - STMicroelectronics NUCLEO-L011K4 (STM32L011, Cortex-M0+, 2 KiB of RAM: AES only): `nucleo-l011`
   - the CPUs Renode emulates
 - Algorithms ([ALGORITHMS.md](ALGORITHMS.md)):
   - [ML-DSA](ALGORITHMS.md#ml-dsa)

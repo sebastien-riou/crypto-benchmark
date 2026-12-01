@@ -13,8 +13,8 @@ A goal says what a configuration of a library is for (least RAM, least flash, fa
 | [pqm4](#pqm4) | `pqm4` | `PQM4` | `smallram`, `fast` | `smallram`, `fast` | | Cortex-M4, M7, M33, M52, M55 |
 | [PQMicroLib-Core](#pqmicrolib-core) | `pqmicrolib` | `PQSHIELD` | `smallram`, `balanced`, `fast` | `balanced`, `fast` | SHA-2: `balanced` | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc` |
 | [PQRV](#pqrv) | `pqrv` | `PQRV` | `fast` | `fast` | | `rv32imc`, `rv32imcb` |
-| [STM32 Cryptographic library](#stm32-cryptographic-library) | `stm32pqc` | `STM32PQC` | `smallram`, `balanced` | `balanced` | AES: `smallcode`, `fast` | Cortex-M3, M4, M7, M33, M55, M85, on STM32 devices only |
-| [wolfSSL](#wolfssl) | `wolfssl` | `WOLFSSL` | `smallram`, `smallcode`, `balanced`, `fast` | `smallram`, `smallcode`, `balanced`, `fast` | AES: `smallcode`, `fast` | every Cortex-M and RISC-V target |
+| [STM32 Cryptographic library](#stm32-cryptographic-library) | `stm32pqc` | `STM32PQC` | `smallram`, `balanced` | `balanced` | AES: `smallcode`, `fast` | Cortex-M0+ (AES only), M3, M4, M7, M33, M55, M85, on STM32 devices only |
+| [wolfSSL](#wolfssl) | `wolfssl` | `WOLFSSL` | `smallram`, `smallcode`, `balanced`, `fast` | `smallram`, `smallcode`, `balanced`, `fast` | AES: `smallcode`, `fast` | every Cortex-M (Cortex-M0+: AES only) and RISC-V target |
 
 The `--lib` name is the manifest in [crypto-libraries](crypto-libraries) (for `benchmark.py`), `CRYPTO_LIB` the
 value `buildit` and CMake take. `python3 goals.py list` prints the goals and options of every library.

@@ -50,8 +50,13 @@ def _command(env, default, *args):
 
 class LeanBspPlatform:
 
-    def __init__(self, bsp):
+    def __init__(self, bsp, *, build_params=(), cacheless=False):
+        """build_params: KEY=VALUE build parameters for every library on this board (benchmark.py), e.g. a smaller
+        stack window for a board with little RAM. cacheless: the board has no cache, so a target without the
+        cache_clear primitive has nothing to clear, and its results are not marked as measured with warm caches."""
         self.bsp = bsp
+        self.build_params = list(build_params)
+        self.cacheless = cacheless
         self.path = os.path.dirname(os.path.abspath(__file__))  # crypto-benchmark: the application lean-bsp builds
         self.run_in_parallel = False  # 'run' returns once the firmware runs; the host connects after
         self.sw_target = None
@@ -142,7 +147,7 @@ class LeanBspPlatform:
         helpers = cores.count(core_set) - 1 if core_set else 0
         extra = ['--define', f'CB_HELPERS={helpers}'] if helpers else []
         # a target that cannot clear its caches (the PolarFire's U54: its data cache): the results say so (app.toml)
-        if not self._target(sw_target).get('primitives', {}).get('cache_clear', True):
+        if not self.cacheless and not self._target(sw_target).get('primitives', {}).get('cache_clear', True):
             logging.warning(f'{self.bsp} {sw_target}: the BSP cannot clear the data cache, the figures are measured '
                             f'with a warm data cache (info field cache_clear=icache-only)')
             extra += ['--define', 'CB_NO_CACHE_CLEAR=1']

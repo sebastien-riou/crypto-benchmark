@@ -3,7 +3,7 @@ CORE = [
         "name": "lean-benchmark",
         "host": "github",
         "path": "sebastien-riou/lean-benchmark",
-        "default_tag": "v0.0.17",
+        "default_tag": "v0.0.18",
         "recurse_submodules": True,
         "build": ["./build-all-targets debug", "./build-all-targets minSizeRel"],
     },
@@ -138,6 +138,14 @@ ADDONS = {
             "path": "sebastien-riou/lean-bsp-mpfs-disco-kit",
             "commit": "61f50ce4df43cc6b53462beeb96a13d0b734d0be",
             "helper_module": "mpfs-disco-kit",
+            "setup": None,
+        },
+        {
+            "name": "lean-bsp-nucleo-l011",
+            "host": "github",
+            "path": "sebastien-riou/lean-bsp-nucleo-l011",
+            "commit": "e60ebf28eee0f321a9ace5630aede967b853e888552cedff141d33fc24d1068d",  # SHA-256 object format
+            "helper_module": "nucleo-l011",
             "setup": None,
         },
     ],

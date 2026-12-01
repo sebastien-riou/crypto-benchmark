@@ -31,9 +31,10 @@ The tables are in millions of cycles. The figures convert them to milliseconds w
 | Platform | Counter | Width | Caches cleared before each call |
 |---|---|---|---|
 | Arm Cortex-M boards: NUCLEO-U5A5ZJ-Q, NUCLEO-L552ZE-Q, NuMaker-M5531, the Pico 2's Cortex-M33 | DWT `CYCCNT`, the core's cycle counter, read by the board package's `bsp_cycle_count()` | 32 bits | STM32U5A5: instruction and data caches, flash prefetch buffer. STM32L552: instruction cache. M5531: data cache cleaned and invalidated, instruction cache invalidated. RP2350: XIP cache |
+| NUCLEO-L011K4 (Cortex-M0+) | TIM2 chained into TIM21 by the board package's `bsp_cycle_count()`: the Cortex-M0+ has no DWT | 32 bits | none: the STM32L011 has no cache |
 | The Pico 2's Hazard3 (`rv32imcb`) | `mcycle`, which the board package starts at boot (the Hazard3 comes out of reset with its counters stopped) | 32 bits (the low half of `mcycle`) | XIP cache |
 | PolarFire SoC Discovery Kit: E51 (`rv64imac`) and U54 (`rv64gc`) | `mcycle`, read at its full width by `bsp_cycle_count64()` (lean-bsp contract 1.8) | 64 bits | instruction cache (`fence.i`). The E51 has no data cache; the U54's cannot be invalidated, so its figures are measured with a warm data cache (info field `cache_clear=icache-only`) |
-| Renode, Cortex-M targets | DWT `CYCCNT` of Renode's model, at 72 MHz (`target/<cpu>/generic.repl`) | 32 bits | none |
+| Renode, Cortex-M targets | DWT `CYCCNT` of Renode's model, at 72 MHz (`target/<cpu>/generic.repl`); SysTick on `cortex-m0plus`, which has no DWT | 32 bits; 24 for `cortex-m0plus` | none |
 | Renode, RISC-V targets | `mcycle` of Renode's model (with `mcycleh` on RV32) | 32 bits; 64 for `rv64imac` and `rv64gc` | none |
 | Linux (`target/linux`, host tests) | `rdtsc`: the x86 time stamp counter, which runs at a constant rate, not in core cycles | 64 bits | none |
 

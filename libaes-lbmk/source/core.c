@@ -104,6 +104,13 @@ void aes_cmac_verify_post_exec(tlv_t*extra_data_info, uintptr_t*args,uint64_t ou
     throw_exception(ERROR_VERIFY);
   }
 }
+//the stack window lean-benchmark paints below the stack pointer to measure the stack use: 40 KiB by default;
+//a board with less RAM sets it smaller (its hardware platform's build parameter AES_MAX_STACK_SIZE): a window
+//larger than the free stack would overwrite the data below it
+#ifndef AES_MAX_STACK_SIZE
+#define AES_MAX_STACK_SIZE (40*1024)
+#endif
+
 benchmark_setup_t aes_cmac_verify64_benchmark_setup = {
   .dut_name = "aes_cmac_verify",
   .dut = aes_cmac_verify_dut,
@@ -111,7 +118,7 @@ benchmark_setup_t aes_cmac_verify64_benchmark_setup = {
   .args_setup = aes_cmac_verify64,
   .nargs = 4,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = AES_MAX_STACK_SIZE,
   .post_exec = aes_cmac_verify_post_exec,
   .nextra_data = 0
 };
@@ -146,7 +153,7 @@ benchmark_setup_t aes_cmac_verify16_tags_benchmark_setup = {
   .args_setup = aes_cmac_verify16_tags,
   .nargs = 4,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = AES_MAX_STACK_SIZE,
   .post_exec = aes_cmac_verify16_tags_post_exec,
   .nextra_data = 0
 };

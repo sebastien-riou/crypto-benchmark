@@ -133,8 +133,14 @@ class Wolfssl:
     link_name = 'wolfssl'
 
     @staticmethod
+    def supports_algo(sw_target, algo):
+        # on Cortex-M, its ML-DSA and ML-KEM builds use wolfSSL's Thumb-2 assembly, which ARMv6-M (Cortex-M0+) lacks
+        return sw_target != 'cortex-m0plus' or algo == 'aes'
+
+    @staticmethod
     def sw_targets():
         return [
+            'cortex-m0plus',  # AES only (supports_algo)
             'cortex-m3',
             'cortex-m4',
             'cortex-m7',
@@ -165,6 +171,10 @@ class Wolfssl:
             flags = cores.cpu_flags(sw_target)
         except ValueError as e:
             raise ValueError(f'wolfssl: no toolchain for target {sw_target}: {e}')
+        if sw_target == 'cortex-m0plus':
+            # ARMv6-M: no Thumb-2, and wolfSSL's own detection would still compile the Cortex-M assembly of its
+            # big-integer code (sp_int.c: clz, high registers); WOLFSSL_NO_ASM keeps everything in C (AES only here)
+            return 'arm-none-eabi', flags + ['-DWOLFSSL_NO_ASM'], []
         if sw_target.startswith('cortex-m'):
             # Thumb-2 assembly for ML-DSA (Keccak only) and ML-KEM. Not for AES: wolfSSL's Thumb-2 AES ignores
             # WOLFSSL_AES_SMALL_TABLES, so smallcode and fast would build the same code
