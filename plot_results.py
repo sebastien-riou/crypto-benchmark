@@ -326,7 +326,8 @@ def table(perf, mem, pset, algo):
             if algo == 'mldsa':
                 cells = [ops['key-exp'][1], ops['sign'][0], ops['sign'][1], ops['sign'][2], ops['verify'][1]]
             else:
-                cells = [f'{ops[o][1]} / {ops[o][2]}' for o in ('key-exp', 'encaps', 'decaps')]
+                # an operation a run did not measure (the stream harness has no key generation): a dash
+                cells = [f'{ops[o][1]} / {ops[o][2]}' if o in ops else '-' for o in ('key-exp', 'encaps', 'decaps')]
             out.append(f'| `{goal}` | {r["lib"]} | ' + ' | '.join(cells + list(m)) + ' |')
     return '\n'.join(out)
 

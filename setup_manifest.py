@@ -144,7 +144,7 @@ ADDONS = {
             "name": "lean-bsp-nucleo-l011",
             "host": "github",
             "path": "sebastien-riou/lean-bsp-nucleo-l011",
-            "commit": "e60ebf28eee0f321a9ace5630aede967b853e888552cedff141d33fc24d1068d",  # SHA-256 object format
+            "commit": "34436fc6492f669dd4be8a5eba83104747000e077ace792ef1ff16f8ac1e84d7",  # SHA-256 object format
             "helper_module": "nucleo-l011",
             "setup": None,
         },

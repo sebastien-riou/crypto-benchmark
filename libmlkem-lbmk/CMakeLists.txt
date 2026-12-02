@@ -17,6 +17,14 @@ MESSAGE( FATAL_ERROR "CRYPTO_LIB=${CRYPTO_LIB} has no ML-KEM implementation. Sup
 ENDIF()
 MESSAGE("MLKEM_LIB=" ${MLKEM_LIB})
 ADD_DEFINITIONS(-DMLKEM_LIB=${MLKEM_LIB})
+# a board with little RAM (a hardware platform's build_params): the stream harness (source/core_stream.h) and a
+# smaller stack window
+if(DEFINED KEM_STREAM)
+ADD_DEFINITIONS(-DKEM_STREAM=${KEM_STREAM})
+endif()
+if(DEFINED KEM_MAX_STACK_SIZE)
+ADD_DEFINITIONS(-DKEM_MAX_STACK_SIZE=${KEM_MAX_STACK_SIZE})
+endif()
 
 set( EXTRA_INCLUDES "" )
 

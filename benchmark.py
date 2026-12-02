@@ -788,7 +788,10 @@ if __name__ == '__main__':
 
                             # build stub target for static memory sizes
                             logging.info('build crypto-benchmark STUB for size')
-                            out,res = tool(None, './buildit',f'on/{swt}',algo,pset_code,'STUB',*build_params,*buildit_options)
+                            # the board's build parameters too (e.g. KEM_STREAM): the footprint compares firmwares with the
+                            # same harness
+                            out,res = tool(None, './buildit',f'on/{swt}',algo,pset_code,'STUB',*build_params,
+                                           *getattr(hwp, 'build_params', []),*buildit_options)
 
                             # the ELF files are named after the goal, or custom_<hash> with options
                             built_variants.append((goals_module.goal_id(goal, opts),pset_code))

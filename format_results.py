@@ -225,7 +225,13 @@ def gen_csv_perf_table_mlkem(libs,*, lib_list=None, pset_list=None, op_list=None
     names = sorted(set((tv_names or {}).values()), key=lambda name: int(name.split('-')[0][len('mlkem'):]))
     records = [mlkem_tv_record(name) for name in names]
     btvg = len(records) > 0 and all(records)
-    if btvg:
+    # the stream harness's sets: one key of an average set, the ciphertext through callbacks (libmlkem-lbmk/source/
+    # core_stream.h)
+    single = btvg and all({c['role'] for c in r['cases']} == {'average'} for r in records)
+    if single:
+        out = 'Performance on one key of a BTVG-MLKEM average set (in million cycles).\n'
+        out += 'Implementation,Level,Operation,Minimum,Average,Maximum\n'
+    elif btvg:
         out = 'Performance on the test vectors of BTVG-MLKEM (in million cycles).\n'
         out += 'Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)\n'
     else:
@@ -238,6 +244,8 @@ def gen_csv_perf_table_mlkem(libs,*, lib_list=None, pset_list=None, op_list=None
             for op in ['key-exp','encaps','decaps','decaps-reject']:
                 if op_list and op not in op_list:
                     continue
+                if op not in libs[lib][pset]:
+                    continue  # not measured (the stream harness has no key generation)
                 min_cycles    = f'{format_number_millions(libs[lib][pset][op]['min_cycles'],precision=3):>5}'
                 ave_cycles    = f'{format_number_millions(libs[lib][pset][op]['ave_cycles'],precision=3):>5}'
                 max_cycles    = f'{format_number_millions(libs[lib][pset][op]['max_cycles'],precision=3):>5}'
@@ -245,7 +253,12 @@ def gen_csv_perf_table_mlkem(libs,*, lib_list=None, pset_list=None, op_list=None
 
     # no comma in the notes: they are lines of the CSV file
     # short lines: column -t (show-all-results) pads the first column to the longest one
-    if btvg:
+    if single:
+        for record in records:
+            out += (f'Test vectors: {record["name"]} (gen-stream-tv.py): case {record["source_case"]} of '
+                    f'{record["source"]} with its keys and ciphertext in flash.\n')
+        out += 'The ciphertext goes through callbacks inside the timed call: no key generation (its keys do not fit).\n'
+    elif btvg:
         out += '(a): Minimum on the best case: no extra SHAKE128 block for the matrix A and few SampleNTT iterations.\n'
         out += '(b): Mean over the average set: keys with the long term average cost of the matrix A.\n'
         out += '(c): Maximum on the worst cases: the most extra SHAKE128 blocks for the matrix A.\n'
@@ -562,12 +575,15 @@ def main(args_target,args_algo,format,*,
                 val = value['data']
                 if tv_record:
                     # BTVG-MLKEM: minimum on the best case, mean over the average set, maximum on the worst cases
+                    # a set without a best or worst case (the stream harness's single key): the average set's
+                    # minimum or maximum instead
+                    record_roles = {c['role'] for c in tv_record['cases']}
                     by_role = {role:[v for v in val if v['role'] == role] for role in ('best','average','worst')}
                     for role,v in by_role.items():
-                        if not v:
+                        if role in record_roles and not v:
                             raise RuntimeError(f'{p}: {key} has no result for the {role} case(s) of {tv_record["name"]}')
-                    min_cycles = min([v['min_cycles'] for v in by_role['best']])
-                    max_cycles = max([v['max_cycles'] for v in by_role['worst']])
+                    min_cycles = min([v['min_cycles'] for v in by_role['best' if by_role['best'] else 'average']])
+                    max_cycles = max([v['max_cycles'] for v in by_role['worst' if by_role['worst'] else 'average']])
                     ave_cycles = math.ceil(sum([v['ave_cycles'] for v in by_role['average']])/len(by_role['average']))
                 else:
                     min_cycles = min([v['min_cycles'] for v in val])

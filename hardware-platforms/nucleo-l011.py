@@ -10,4 +10,10 @@
 # than 1024 bytes": too small a window shows, too large a one would silently overwrite the data below it.
 from leanbsp_platform import LeanBspPlatform
 
-helper = LeanBspPlatform('nucleo-l011', cacheless=True, build_params=['AES_MAX_STACK_SIZE=1024'])
+# ML-KEM: the stream harness (libmlkem-lbmk/source/core_stream.h), the keys and the ciphertext in flash, the
+# ciphertext through callbacks. Its window: with lean-bsp-nucleo-l011 34436fc, data and bss end at 416 bytes and the
+# call chain down to the painting takes about 488 (main 96, app_main 40, lean_benchmark 184, LBMK_benchmarkit 88 and
+# about 64 of arrays, LBMK_init_stack 16), so 1,072 bytes leave about 72 above the data, and cover the 1,024 bytes a
+# decapsulation of the streamed variant needs (Renode) with 48 to spare.
+helper = LeanBspPlatform('nucleo-l011', cacheless=True,
+                         build_params=['AES_MAX_STACK_SIZE=1024', 'KEM_STREAM=1', 'KEM_MAX_STACK_SIZE=1072'])

@@ -85,6 +85,24 @@ void throw_exception(uint32_t err_code){
 #define IMPL_PQM4 8
 #define MLKEM_LIB_INDEX CAT(IMPL_,MLKEM_LIB)
 
+//KEM_STREAM=1: the harness of a board whose RAM cannot hold the keys and a ciphertext (core_stream.h). The
+//implementation then passes the ciphertext through a callback: fn gets the next len bytes of it, to read
+//(decapsulation) or to check (encapsulation), in order, each byte once; it returns 0, or non-zero to stop.
+#ifndef KEM_STREAM
+  #define KEM_STREAM 0
+#endif
+#if KEM_STREAM
+typedef struct kem_stream kem_stream;
+struct kem_stream {
+  int (*fn)(kem_stream *io, uint8_t *data, size_t len);
+};
+#endif
+//the stack window lean-benchmark paints below the stack pointer to measure the stack use: 40 KiB by default; a
+//board with little RAM sets it smaller (its hardware platform's build parameter KEM_MAX_STACK_SIZE)
+#ifndef KEM_MAX_STACK_SIZE
+  #define KEM_MAX_STACK_SIZE (40*1024)
+#endif
+
 //for wrappers doing the FIPS 203 section 7.3 hash check: dk = dk_PKE || ek || H(ek) || z
 #define ERROR_DK_CHECK 0x00DC0000 //with ERROR_DECAPS: the wrapper's hash check rejected the decapsulation key
 #define KEM_DK_EK_OFFSET (KEM_SECRET_KEY_SIZE - KEM_PUBLIC_KEY_SIZE - 2*32)
@@ -157,6 +175,9 @@ __attribute__((unused)) static int kem_ek_modulus_ok(const void*const public_key
 //With the build option SANITY_TV=1, the sets of gen-tv.py instead, of the same type: other keys, to check the
 //implementations, not to benchmark them.
 #include "mlkem_test_vectors.h"
+#if KEM_STREAM
+  //its own set: core_stream.h
+#else
 #ifndef SANITY_TV
   #define SANITY_TV 0
 #endif
@@ -187,10 +208,14 @@ __attribute__((unused)) static int kem_ek_modulus_ok(const void*const public_key
     static const mlkem_test_vectors_t*tv = &mlkem1024_test_vectors;
   #endif
 #endif
+#endif
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->keygen_seed == MLKEM_KEYGEN_SEEDBYTES, "d || z");
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->encaps_seed == MLKEM_ENCAPS_SEEDBYTES, "m");
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->ss == MLKEM_SHAREDSECRETBYTES, "shared secret");
 
+#if KEM_STREAM
+#include "core_stream.h"
+#else
 #include "sha-256.h"
 
 static const mlkem_test_case_t*tv_case;
@@ -305,7 +330,7 @@ static benchmark_setup_t bench_keygen_setup = {
   .args_setup = bench_keygen_args,
   .nargs = 3,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_keygen_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
 };
@@ -316,7 +341,7 @@ static benchmark_setup_t bench_encaps_setup = {
   .args_setup = bench_encaps_args,
   .nargs = 4,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_encaps_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
 };
@@ -327,7 +352,7 @@ static benchmark_setup_t bench_decaps_setup = {
   .args_setup = bench_decaps_args,
   .nargs = 3,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_decaps_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
 };
@@ -338,7 +363,7 @@ static benchmark_setup_t bench_decaps_reject_setup = {
   .args_setup = bench_decaps_reject_args,
   .nargs = 3,
   .ntrials = 5,
-  .max_stack_size = 40*1024,
+  .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_decaps_reject_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
 };
@@ -449,3 +474,4 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
     LBMK_println32x("Error code: 0x",err_code);
   }
 }
+#endif //KEM_STREAM

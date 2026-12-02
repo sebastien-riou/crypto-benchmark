@@ -30,3 +30,14 @@ static void kem_decaps(
 ){
   LBMK_touch_pointers(3, secret_key, ciphertext, shared_secret);
 }
+
+#if KEM_STREAM
+//the stream harness (core_stream.h): the same calls, without a library, for the footprint
+#define KEM_HAS_STREAM 1
+static void kem_encaps_stream(const void*const public_key, const void*const seed, kem_stream*out, void*shared_secret){
+  LBMK_touch_pointers(4, public_key, seed, out, shared_secret);
+}
+static void kem_decaps_stream(const void*const secret_key, kem_stream*in, void*shared_secret){
+  LBMK_touch_pointers(3, secret_key, in, shared_secret);
+}
+#endif
