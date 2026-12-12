@@ -6,7 +6,10 @@
     python3 cerise_benchmark.py <algo> <pset> --uart-log <log>     (decode and report a log only)
 
 1. Builds the library for rv32y-cerise (goals.py build), then the firmware, with RAW_COM=1 (the output goes one way:
-   no lean-com handshake) and with QUICK=1 for --quick.
+   no lean-com handshake) and with QUICK=1 for --quick. For the footprint, the STUB firmware is built first with the
+   same options, and build/rv32y-cerise/sizes.txt lists the sizes of the firmware built so far (report-footprint):
+   format_results.py reports each library's flash and static RAM as the difference with the STUB
+   (--no-footprint: neither).
 2. Runs the firmware on the RTL model of a cerise clone (its tools/cerise_sim.py), whose RAMs must be those the
    firmware is linked for: CERISE_CODE_SIZE and CERISE_DATA_SIZE of target/rv32y-cerise.cmake, 128 KiB and 256 KiB
    by default (the benchmark configuration of cerise's PERF-PLAN.md). `make -C <cerise>/sim mem CODE_KB=128
@@ -164,6 +167,8 @@ def main():
                     help='--board: give up after this many seconds without output (default 600)')
     ap.add_argument('--uart-log', help='decode and report this UART log: no build, no run')
     ap.add_argument('--no-build', action='store_true', help='run the firmware already built')
+    ap.add_argument('--no-footprint', action='store_true',
+                    help='do not build the STUB firmware for the footprint, nor list the sizes')
     ap.add_argument('--format', default='csv', choices=('csv', 'latex', 'none'),
                     help="format_results.py's output (default csv; none: no table)")
     a = ap.parse_args()
@@ -185,8 +190,16 @@ def main():
             if a.lib != 'STUB':
                 build([*python, 'goals.py', 'build', a.lib, TARGET, a.algo, a.pset, a.goal], blog, ROOT)
             build([*python, 'link_ext.py'], blog, ROOT)
-            build(['./buildit', f'on/{TARGET}', a.algo, a.pset, a.lib, 'minSizeRel', f'GOAL={a.goal}',
-                   f'QUICK={int(a.quick)}', '-DRAW_COM=1'], blog, ROOT)
+            # the STUB first: both builds write the firmware of this algorithm and parameter set
+            for lib in (['STUB'] if a.lib != 'STUB' and not a.no_footprint else []) + [a.lib]:
+                build(['./buildit', f'on/{TARGET}', a.algo, a.pset, lib, 'minSizeRel', f'GOAL={a.goal}',
+                       f'QUICK={int(a.quick)}', '-DRAW_COM=1'], blog, ROOT)
+            if not a.no_footprint:
+                # report-footprint's list, with the toolchain's llvm-size (the same figures as GNU size)
+                out = os.path.join(ROOT, 'build', TARGET)
+                elfs = sorted(os.path.basename(e) for e in glob.glob(os.path.join(out, 'crypto-benchmark-*.elf')))
+                with open(os.path.join(out, 'sizes.txt'), 'w') as f:
+                    run([os.path.join(os.environ['CERISE_LLVM'], 'bin', 'llvm-size'), *elfs], cwd=out, stdout=f)
         if not os.path.exists(elf):
             sys.exit(f'{elf} is missing: build it first')
     if a.board and not a.uart_log:

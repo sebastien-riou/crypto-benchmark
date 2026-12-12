@@ -34,6 +34,11 @@ changes between full runs (ML-KEM: the first worst case and the first key of the
 ML-DSA: three 69-byte messages, see `libmldsa-lbmk/source/core.c`). Its results carry
 `"subset" "quick"`: `format_results.py` reports them only with `--quick`.
 
+The STUB firmware (no library) is built too, with the same options, for the footprint: the sizes
+of the firmware built so far go to `build/rv32y-cerise/sizes.txt`, and `format_results.py` reports
+each library's flash and static RAM as the difference with the STUB (MEASURES.md).
+`--no-footprint` skips both.
+
 `--max-cycles` is the model's cycle limit (default -1, none); `--timeout` limits the run in seconds
 of the host. The firmware's UART output and the build's output are kept in
 `build/rv32y-cerise/logs/`, the pickle of the run in this folder, as for a board. `--uart-log`
