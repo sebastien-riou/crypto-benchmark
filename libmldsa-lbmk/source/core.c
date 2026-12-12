@@ -177,6 +177,26 @@ typedef void(*dsa_sign_t)(const void*const private_key,
   static const mldsa87_m1M_test_vectors_t*tv1M = &mldsa87_m1M_test_vectors;
 #endif
 
+//With the build option QUICK=1, a fixed subset, 1 trial each, to track a slow platform (an RTL model): three of the
+//69-byte messages, chosen by the attempts their signatures take (the set's record <name>.sel.py, repetitions): one
+//signed at the first attempt, the first that takes the median number of attempts, and the slowest; no 10 KB or 1 MB
+//message. The digest of the signatures covers every message of the set, so it is not checked: each signature is
+//checked by its verification only. The results carry "subset" "quick": format_results.py leaves them out unless
+//asked (--quick), so they never enter a round.
+#ifndef QUICK
+  #define QUICK 0
+#endif
+#define DSA_NTRIALS (QUICK ? 1 : 5)
+#if QUICK
+  #if PSET == 44
+    static const unsigned int quick_messages[] = {1, 28, 0}; //1, 3 (the median) and 96 attempts
+  #elif PSET == 65
+    static const unsigned int quick_messages[] = {1, 0}; //1 (also the median) and 116 attempts
+  #elif PSET == 87
+    static const unsigned int quick_messages[] = {1, 30, 0}; //1, 3 (the median) and 85 attempts
+  #endif
+#endif
+
 static const uint8_t*tv_sign_message;
 #ifndef MSG_MAX_SIZE
   #if LARGE_TV
@@ -311,7 +331,7 @@ benchmark_setup_t mldsa_gen_key_benchmark_setup = {
   .args_setup_name = "mldsa_gen_key",
   .args_setup = mldsa_gen_key_args,
   .nargs = 1,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = mldsa_gen_key_post_exec,
   .nextra_data = 0
@@ -322,7 +342,7 @@ benchmark_setup_t mldsa_sign_benchmark_setup = {
   .args_setup_name = "mldsa_sign",
   .args_setup = mldsa_sign_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = mldsa_sign_post_exec,
   .nextra_data = 0
@@ -333,7 +353,7 @@ benchmark_setup_t mldsa_verify_benchmark_setup = {
   .args_setup_name = "mldsa_verify",
   .args_setup = mldsa_verify_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = mldsa_verify_post_exec,
   .nextra_data = 0
@@ -346,7 +366,7 @@ benchmark_setup_t mldsa_sk_prepare_benchmark_setup = {
   .args_setup_name = "mldsa_sk_prepare",
   .args_setup = mldsa_prepare_args,
   .nargs = 1,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = 0,
   .nextra_data = 0
@@ -357,7 +377,7 @@ benchmark_setup_t mldsa_pk_prepare_benchmark_setup = {
   .args_setup_name = "mldsa_pk_prepare",
   .args_setup = mldsa_prepare_args,
   .nargs = 1,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = 0,
   .nextra_data = 0
@@ -368,7 +388,7 @@ benchmark_setup_t mldsa_sign_prepared_benchmark_setup = {
   .args_setup_name = "mldsa_sign_prepared",
   .args_setup = mldsa_sign_prepared_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = mldsa_sign_prepared_post_exec,
   .nextra_data = 0
@@ -379,7 +399,7 @@ benchmark_setup_t mldsa_verify_prepared_benchmark_setup = {
   .args_setup_name = "mldsa_verify_prepared",
   .args_setup = mldsa_verify_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = DSA_NTRIALS,
   .max_stack_size = DSA_MAX_STACK_SIZE,
   .post_exec = mldsa_verify_prepared_post_exec,
   .nextra_data = 0
@@ -402,7 +422,15 @@ void benchmarkit(benchmark_setup_t*sign, benchmark_setup_t*verify, const generic
   struct Sha_256 sha_256;
   sha_256_init(&sha_256, sigs_digest);
 
+#if QUICK
+  for(unsigned int q = 0;q < NELEM(quick_messages); q++){
+    const unsigned int index = quick_messages[q];
+    if(index >= tv->nmessages){
+      throw_exception(ERROR_MISC | __LINE__);
+    }
+#else
   for(unsigned int index = 0;index < tv->nmessages; index++){
+#endif
     tv_sign_message = (const uint8_t*)&(tv->sign_messages[index*8]);
     LBMK_benchmarkit(sign,index);
     LBMK_benchmarkit(verify,index);
@@ -417,7 +445,7 @@ void benchmarkit(benchmark_setup_t*sign, benchmark_setup_t*verify, const generic
 
   //sanity check
   sha_256_close(&sha_256);
-  if(memcmp(sigs_digest,tv->sigs_sha256_digest, sizeof sigs_digest)){
+  if(!QUICK && memcmp(sigs_digest,tv->sigs_sha256_digest, sizeof sigs_digest)){
     throw_exception(ERROR_MISC | __LINE__);
   }
 }
@@ -431,6 +459,9 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
     LBMK_BUILD_INFO,
     "sw_version", xstr(GIT_VERSION),
     "tv_name", tv->name,
+#if QUICK
+    "subset", "quick",
+#endif
   };
   const unsigned int n_all_info = ninfo+NELEM(sw_build_info);
   const char*all_info[n_all_info];
@@ -446,8 +477,8 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
       LBMK_announce_start(NELEM(all_info),all_info);
 
       const bool msg69=1;
-      const bool msg10K=(MSG_MAX_SIZE) >= 10*1024;
-      const bool msg1M=(MSG_MAX_SIZE) >= 1*1024*1024;
+      const bool msg10K=!QUICK && (MSG_MAX_SIZE) >= 10*1024;
+      const bool msg1M=!QUICK && (MSG_MAX_SIZE) >= 1*1024*1024;
       benchmark_setup_t*sign = &mldsa_sign_benchmark_setup;
       benchmark_setup_t*verify = &mldsa_verify_benchmark_setup;
       if(msg69){

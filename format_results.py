@@ -340,6 +340,10 @@ def mlkem_sanity_run(info) -> bool:
     """True for an ML-KEM run on a set without record: a sanity check build, or a run made before BTVG-MLKEM."""
     return info['algo'] == 'mlkem' and mlkem_tv_record(info.get('tv_name', '')) is None
 
+def quick_run(info) -> bool:
+    """True for a run of a QUICK=1 build: a fixed subset of the test cases, 1 trial each, never part of a round."""
+    return info.get('subset') == 'quick'
+
 def run_timestamp(p, data) -> str:
     #every record carries the timestamp of its run, the file name starts with it as well
     timestamps = [r['timestamp'] for r in data['results'] if 'timestamp' in r]
@@ -358,7 +362,7 @@ def select_latest_runs(result_files, root):
     so that is the one we keep.
     An ML-KEM run on the sanity check test vectors is kept apart: it does not
     supersede a run on those of BTVG-MLKEM, nor the reverse (main reports one
-    kind or the other).
+    kind or the other). So is a run of a QUICK=1 build.
     """
     latest = {}
     for p in result_files:
@@ -372,7 +376,8 @@ def select_latest_runs(result_files, root):
                info['impl_name'],
                info.get('goal_opts',''),
                info['pset'],
-               mlkem_sanity_run(info))
+               mlkem_sanity_run(info),
+               quick_run(info))
         ts = run_timestamp(p,data)
         if key not in latest or ts > latest[key][0]:
             latest[key] = (ts,p)
@@ -391,6 +396,7 @@ def main(args_target,args_algo,format,*,
          args_op=None,
          args_hw_platform=None,
          args_sanity_tv=False,
+         args_quick=False,
          file=None):
     
     libs = {}
@@ -503,6 +509,11 @@ def main(args_target,args_algo,format,*,
             if args_algo != algo:
                 logging.debug(f'ignoring algo {algo}')
                 continue
+            # the runs of QUICK=1 builds only with args_quick, and only them
+            quick = quick_run(info)
+            if quick != args_quick:
+                logging.debug(f'ignoring {p}: QUICK run: {not args_quick}')
+                continue
             lib,goal = info_to_lib_and_goal_name(info)
             if lib not in lib_names:
                 logging.debug(f'ignoring lib {lib}')
@@ -579,8 +590,9 @@ def main(args_target,args_algo,format,*,
                     # minimum or maximum instead
                     record_roles = {c['role'] for c in tv_record['cases']}
                     by_role = {role:[v for v in val if v['role'] == role] for role in ('best','average','worst')}
+                    # a QUICK run has a subset of the cases (no best case for ML-KEM)
                     for role,v in by_role.items():
-                        if role in record_roles and not v:
+                        if role in record_roles and not v and not quick:
                             raise RuntimeError(f'{p}: {key} has no result for the {role} case(s) of {tv_record["name"]}')
                     min_cycles = min([v['min_cycles'] for v in by_role['best' if by_role['best'] else 'average']])
                     max_cycles = max([v['max_cycles'] for v in by_role['worst' if by_role['worst'] else 'average']])
@@ -703,6 +715,10 @@ def main(args_target,args_algo,format,*,
     if cores_module.count(args_target) > 1:
         notes += f'Cores: {cores_module.title(args_target)}. The first one calls the library: time is its elapsed cycles.\n'
         notes += 'Only the libraries that use the other cores are listed: for the others see the results on one core.\n'
+    if args_quick:
+        notes += ('QUICK runs (QUICK=1 builds): a fixed subset of the test cases with 1 trial each; not a round. '
+                  'ML-KEM: the first worst case and the first key of the average set; the best case is not run and '
+                  'its column repeats the average. ML-DSA: three 69-byte messages (see libmldsa-lbmk/source/core.c).\n')
     if lib_revs:
         revs = [f'{lib} {" / ".join(sorted(lib_revs[lib]))}' for lib in sorted(lib_revs)]
         notes += f'Library revision: {"; ".join(revs)}'
@@ -760,6 +776,11 @@ if __name__ == '__main__':
              'BTVG-MLKEM) instead of those on the test vectors of BTVG-MLKEM'
     )
     parser.add_argument(
+        '--quick', action='store_true',
+        help='report the runs of QUICK=1 builds (a fixed subset of the test cases, 1 trial each) instead of the '
+             'others; they never enter a round'
+    )
+    parser.add_argument(
         'target', help='Core set to report: the software target for one core, e.g. cortex-m33, or a set of '
                        'several cores, e.g. 2xcortex-m33 (see "Core sets" in BENCHMARKING.md)', type=str
     )
@@ -787,4 +808,5 @@ if __name__ == '__main__':
          args_op=args.op,
          args_hw_platform=args.hw_platform,
          args_sanity_tv=args.sanity_tv,
+         args_quick=args.quick,
          file=file)

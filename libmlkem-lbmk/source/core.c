@@ -209,6 +209,13 @@ __attribute__((unused)) static int kem_ek_modulus_ok(const void*const public_key
   #endif
 #endif
 #endif
+//With the build option QUICK=1, a fixed subset of the set, 1 trial each, to track a slow platform (an RTL model):
+//its first worst case and the first key of its average set. The results carry "subset" "quick": format_results.py
+//leaves them out unless asked (--quick), so they never enter a round.
+#ifndef QUICK
+  #define QUICK 0
+#endif
+#define KEM_NTRIALS (QUICK ? 1 : 5)
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->keygen_seed == MLKEM_KEYGEN_SEEDBYTES, "d || z");
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->encaps_seed == MLKEM_ENCAPS_SEEDBYTES, "m");
 _Static_assert(sizeof ((mlkem_test_case_t*)0)->ss == MLKEM_SHAREDSECRETBYTES, "shared secret");
@@ -329,7 +336,7 @@ static benchmark_setup_t bench_keygen_setup = {
   .args_setup_name = "mlkem_keygen",
   .args_setup = bench_keygen_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = KEM_NTRIALS,
   .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_keygen_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
@@ -340,7 +347,7 @@ static benchmark_setup_t bench_encaps_setup = {
   .args_setup_name = "mlkem_encaps",
   .args_setup = bench_encaps_args,
   .nargs = 4,
-  .ntrials = 5,
+  .ntrials = KEM_NTRIALS,
   .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_encaps_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
@@ -351,7 +358,7 @@ static benchmark_setup_t bench_decaps_setup = {
   .args_setup_name = "mlkem_decaps",
   .args_setup = bench_decaps_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = KEM_NTRIALS,
   .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_decaps_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
@@ -362,7 +369,7 @@ static benchmark_setup_t bench_decaps_reject_setup = {
   .args_setup_name = "mlkem_decaps_reject",
   .args_setup = bench_decaps_reject_args,
   .nargs = 3,
-  .ntrials = 5,
+  .ntrials = KEM_NTRIALS,
   .max_stack_size = KEM_MAX_STACK_SIZE,
   .post_exec = bench_decaps_reject_post_exec,
   .nextra_data = KEM_NEXTRA_DATA
@@ -426,6 +433,23 @@ static void check_key_checks(void){
   }
 }
 
+//QUICK: the first worst case and the first key of the average set; every case otherwise
+static bool case_selected(unsigned int index){
+  if(!QUICK){
+    return true;
+  }
+  const uint8_t role = tv->cases[index].role;
+  if(role != MLKEM_TV_ROLE_WORST && role != MLKEM_TV_ROLE_AVERAGE){
+    return false;
+  }
+  for(unsigned int i=0;i<index;i++){
+    if(tv->cases[i].role == role){
+      return false; //not the first of its role
+    }
+  }
+  return true;
+}
+
 void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
   const char*sw_build_info[] = {
     "sw_target_cpu", xstr(CPU),
@@ -435,6 +459,9 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
     LBMK_BUILD_INFO,
     "sw_version", xstr(GIT_VERSION),
     "tv_name", tv->name,
+#if QUICK
+    "subset", "quick",
+#endif
   };
   const unsigned int n_all_info = ninfo+NELEM(sw_build_info);
   const char*all_info[n_all_info];
@@ -457,6 +484,9 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
         tv_case = &tv->cases[tv_case_index];
         if(tv_case->reject_bit >= 8*KEM_CIPHERTEXT_SIZE){
           throw_exception(ERROR_PSET | tv_case_index); //not a test case of this parameter set
+        }
+        if(!case_selected(tv_case_index)){
+          continue;
         }
         LBMK_benchmarkit(&bench_keygen_setup,tv_case_index);
         LBMK_benchmarkit(&bench_encaps_setup,tv_case_index);

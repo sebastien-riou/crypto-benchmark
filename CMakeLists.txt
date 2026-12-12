@@ -146,6 +146,14 @@ ENDIF()
 MESSAGE("SANITY_TV=" ${SANITY_TV})
 ADD_DEFINITIONS(-DSANITY_TV=${SANITY_TV})
 
+# ML-KEM and ML-DSA: 1 benchmarks a fixed subset of the test cases, 1 trial each, to track a slow platform (an RTL
+# model); its results are labelled ("subset" "quick") and never enter a round (format_results.py --quick)
+if(NOT DEFINED QUICK)
+set(QUICK 0)
+ENDIF()
+MESSAGE("QUICK=" ${QUICK})
+ADD_DEFINITIONS(-DQUICK=${QUICK})
+
 IF ( ${CRYPTO_LIB} STREQUAL "OPEN_SOURCE" )
 	set( MLDSA_LIB "PQCRYSTALS_LOWRAM" )
 	set( SHA2_LIB  "LIBTOMCRYPT" )
