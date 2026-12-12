@@ -3,7 +3,7 @@
 Cerise is a 32-bit RISC-V core with CHERI (RV32Y, pure capability), in its own repository
 (`cerise`), with a reference SoC, an RTL model of it (Verilator) and an Arty A7 bitstream. The
 software target `rv32y-cerise` builds firmware for it; `cerise_benchmark.py` builds, runs it on the
-RTL model and reports, with the same tools as for a board. There is no lean-bsp package for Cerise,
+RTL model or on the Arty, and reports, with the same tools as for a board. There is no lean-bsp package for Cerise,
 so `benchmark.py --hw-platform` does not drive it and its results are not a round of `results/`.
 
 ## What it needs
@@ -39,7 +39,23 @@ of the host. The firmware's UART output and the build's output are kept in
 `build/rv32y-cerise/logs/`, the pickle of the run in this folder, as for a board. `--uart-log`
 decodes and reports a log made elsewhere, such as the board's UART.
 
-The model runs about 0.7 million cycles per second: ML-KEM-768 with `--quick` takes 40 seconds.
+The model runs about 0.7 million cycles per second: ML-KEM-768 with `--quick` takes 40 seconds,
+ML-DSA-87 with `--quick` 9 minutes (its slowest message takes 85 attempts).
+
+## On the Arty
+
+```
+python3 cerise_benchmark.py mldsa 87 --board
+```
+
+runs the same firmware on an Arty A7-100T. The bitstream must have the RAMs the firmware is linked
+for: in the cerise clone, `make arty ARTY_CODE_KB=128 ARTY_DATA_KB=256`, then `make arty-program`
+with the same sizes. OpenOCD (`fpga/arty/openocd.cfg` of the cerise clone) loads the ELF over the
+board's USB-JTAG and starts it; the board's UART (found by its USB identity, or `--uart`) is
+recorded in `lbmk-uart-<name>-board.log` until its output decodes in full (the firmware then sends
+nothing more), `--idle` seconds pass without output (default 600) or `--timeout`. The report is
+then made as for the model. The core has no cache and the RAMs the same latency on both: the cycle
+counts of the board and of the model must be equal.
 
 ## The target
 

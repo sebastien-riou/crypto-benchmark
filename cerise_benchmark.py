@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Benchmark on Cerise's RTL model: build, run, report (the rv32y-cerise target).
+"""Benchmark on Cerise's RTL model or on the Arty: build, run, report (the rv32y-cerise target).
 
     python3 cerise_benchmark.py <algo> <pset> [--lib FABLE] [--goal fast] [--quick] [--max-cycles N]
+    python3 cerise_benchmark.py <algo> <pset> --board [--uart DEV]  (on the Arty instead of the model)
     python3 cerise_benchmark.py <algo> <pset> --uart-log <log>     (decode and report a log only)
 
 1. Builds the library for rv32y-cerise (goals.py build), then the firmware, with RAW_COM=1 (the output goes one way:
@@ -10,21 +11,29 @@
    firmware is linked for: CERISE_CODE_SIZE and CERISE_DATA_SIZE of target/rv32y-cerise.cmake, 128 KiB and 256 KiB
    by default (the benchmark configuration of cerise's PERF-PLAN.md). `make -C <cerise>/sim mem CODE_KB=128
    DATA_KB=256` builds that model in <cerise>/build/sim_mem128k_256k/.
+   --board runs it on the Arty instead, whose bitstream must have the same RAMs (in the cerise clone: make arty
+   ARTY_CODE_KB=128 ARTY_DATA_KB=256, then make arty-program with the same sizes): OpenOCD loads the ELF over the
+   board's USB-JTAG (<cerise>/fpga/arty/openocd.cfg) and starts it, and the board's UART is recorded until its
+   output decodes in full (the firmware then stops: it sends nothing more), --idle seconds without output, or
+   --timeout.
 3. Decodes the UART output with lean-benchmark's lean_benchmark.py, which writes its pickle in this folder, as for a
    board, and prints format_results.py's table of the rv32y-cerise runs (of the QUICK runs with --quick).
 
 The build's output and the UART output are kept in --logs (build-<name>.log, lbmk-uart-<name>.log, <name> being
-rv32y-cerise-<algo><pset>[-quick]). --uart-log decodes and reports a log made elsewhere, for instance on the board
+rv32y-cerise-<algo><pset>[-quick][-board]). --uart-log decodes and reports a log made elsewhere, for instance on the board
 (no lean-bsp package for Cerise: such runs are not a round).
 
 Environment: CERISE_LLVM (the Cerise toolchain, for the build); PYTHON, the python with the packages of Pipfile for
 lean_benchmark.py and format_results.py (default: this one).
 """
 import argparse
+import glob
 import os
+import re
 import shlex
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +56,77 @@ def build(cmd, log, cwd):
         with open(log, errors='replace') as f:
             sys.stdout.write(''.join(f.readlines()[-30:]))
         sys.exit(f'build step failed (exit status {p.returncode}), its output in {log}')
+
+
+def find_uart():
+    """the Arty's USB-UART: interface 1 of the Digilent FT2232H"""
+    for t in sorted(glob.glob('/dev/ttyUSB*')):
+        try:
+            props = subprocess.run(['udevadm', 'info', '-q', 'property', '-n', t], capture_output=True,
+                                   text=True).stdout
+        except OSError:
+            continue
+        if 'Digilent' in props and 'ID_USB_INTERFACE_NUM=01' in props:
+            return t
+    return None
+
+
+def board_run(a, elf, log, decodes):
+    """Load elf on the Arty and record its UART in log until decodes(log), --idle seconds of silence or --timeout.
+    Returns an error message, or None."""
+    try:
+        import serial
+    except ImportError:
+        sys.exit('--board needs pyserial (the packages of Pipfile: PYTHON)')
+    dev = a.uart or find_uart()
+    if not dev:
+        sys.exit('no Arty UART found (Digilent FT2232H interface 1): give --uart')
+    ser = serial.Serial(dev, 115200, timeout=0.1)
+    ser.reset_input_buffer()
+    last = [time.time()]
+    stop = threading.Event()
+
+    def record():
+        with open(log, 'wb') as f:
+            while not stop.is_set():
+                d = ser.read(4096)
+                if d:
+                    f.write(d)
+                    f.flush()
+                    last[0] = time.time()
+    th = threading.Thread(target=record, daemon=True)
+    th.start()
+    try:
+        cfg = os.path.join(a.cerise, 'fpga', 'arty', 'openocd.cfg')
+        ocd = ['openocd', '-c', 'set CERISE_RAW 0', '-c', 'tcl_port disabled', '-f', cfg, '-c', 'init',
+               '-c', 'reset halt', '-c', f'load_image {elf}', '-c', f'verify_image {elf}', '-c', 'resume 0',
+               '-c', 'shutdown']
+        p = run(ocd, capture_output=True, text=True, check=False, timeout=600)
+        out = p.stdout + p.stderr
+        if p.returncode != 0 or 'verified' not in out:
+            return f'OpenOCD could not load {elf} (bitstream loaded? make arty-program):\n{out[-800:]}'
+        m = re.search(r'misa=0x([0-9a-fA-F]+)', out)
+        if m and not int(m.group(1), 16) & (1 << 24):
+            return f'the bitstream on the board is the core without CHERI (misa 0x{m.group(1)})'
+        start = time.time()
+        checked = 0
+        while True:
+            time.sleep(0.5)
+            now = time.time()
+            if a.timeout >= 0 and now - start > a.timeout:
+                return f'the run took more than {a.timeout:g} s (--timeout): no results'
+            if now - last[0] > a.idle:
+                return f'no output for {a.idle:g} s (--idle): the firmware stopped before the end; UART output in {log}'
+            # a pause of 2 s: is the output complete? (it then stops: the firmware has exited)
+            if now - last[0] > 2 and last[0] != checked and os.path.getsize(log):
+                checked = last[0]
+                if decodes():
+                    print(f'the board ran for {now - start:.0f} s')
+                    return None
+    finally:
+        stop.set()
+        th.join()
+        ser.close()
 
 
 def cycles_arg(s):
@@ -77,6 +157,11 @@ def main():
     ap.add_argument('--data-size', default='256K', help="the model's data RAM (default 256K)")
     ap.add_argument('--logs', default=os.path.join(ROOT, 'build', TARGET, 'logs'),
                     help='where the build and UART logs go (default build/rv32y-cerise/logs)')
+    ap.add_argument('--board', action='store_true',
+                    help='run on the Arty (bitstream with the same RAMs loaded) instead of the RTL model')
+    ap.add_argument('--uart', help="--board: the board's UART (default: found by its USB identity)")
+    ap.add_argument('--idle', type=float, default=600,
+                    help='--board: give up after this many seconds without output (default 600)')
     ap.add_argument('--uart-log', help='decode and report this UART log: no build, no run')
     ap.add_argument('--no-build', action='store_true', help='run the firmware already built')
     ap.add_argument('--format', default='csv', choices=('csv', 'latex', 'none'),
@@ -86,7 +171,7 @@ def main():
         ap.error(f'{a.algo} has the parameter sets {", ".join(PSETS[a.algo])}')
     python = shlex.split(os.environ.get('PYTHON', '')) or [sys.executable]
     os.makedirs(a.logs, exist_ok=True)
-    name = f'{TARGET}-{a.algo}{a.pset}{"-quick" if a.quick else ""}'
+    name = f'{TARGET}-{a.algo}{a.pset}{"-quick" if a.quick else ""}{"-board" if a.board else ""}'
     log = os.path.abspath(a.uart_log) if a.uart_log else os.path.join(os.path.abspath(a.logs), f'lbmk-uart-{name}.log')
 
     if not a.uart_log:
@@ -104,6 +189,14 @@ def main():
                    f'QUICK={int(a.quick)}', '-DRAW_COM=1'], blog, ROOT)
         if not os.path.exists(elf):
             sys.exit(f'{elf} is missing: build it first')
+    if a.board and not a.uart_log:
+        lbmk = [*python, os.path.join(ROOT, '..', 'lean-benchmark', 'lean_benchmark.py'), '--uart-log', log]
+        err = board_run(a, elf, log, lambda: subprocess.run(lbmk + ['--write-pickle', '0', '--details', '0'],
+                                                             cwd=ROOT, stdout=subprocess.DEVNULL,
+                                                             stderr=subprocess.DEVNULL).returncode == 0)
+        if err:
+            sys.exit(err)
+    elif not a.uart_log:
         code_kb = a.code_size.rstrip('Kk')
         data_kb = a.data_size.rstrip('Kk')
         model = a.model or os.path.join(a.cerise, 'build', f'sim_mem{code_kb}k_{data_kb}k', 'Vtb_top')
