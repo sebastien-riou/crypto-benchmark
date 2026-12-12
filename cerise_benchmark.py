@@ -74,6 +74,37 @@ def find_uart():
     return None
 
 
+LOADED = 'CERISE-BENCHMARK-LOADED'
+
+
+def load_and_start(a, elf, started):
+    """One OpenOCD session: reset and halt the hart, load elf and verify it, then start it at 0. Coming out of the
+    reset of `reset halt`, the hart runs for a moment before the halt request takes effect (Cerise's debug module has
+    no resethaltreq): the firmware already in RAM starts again, and its first frames reach the UART. So OpenOCD prints
+    a mark once the firmware is loaded and waits a second before starting it; started() is called at the mark, once
+    those frames have had time to arrive, to drop them and start recording. Returns OpenOCD's (status, output). (A
+    second session would not do: its init lets a halted hart run.)"""
+    cfg = os.path.join(a.cerise, 'fpga', 'arty', 'openocd.cfg')
+    ocd = ['openocd', '-c', 'set CERISE_RAW 0', '-c', 'tcl_port disabled', '-f', cfg]
+    for c in ('init', 'reset halt', f'load_image {elf}', f'verify_image {elf}', f'echo {LOADED}', 'sleep 1000',
+              'resume 0', 'shutdown'):
+        ocd += ['-c', c]
+    print('+ ' + ' '.join(shlex.quote(x) for x in ocd), flush=True)
+    p = subprocess.Popen(ocd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    out = []
+    try:
+        for line in p.stdout:
+            out.append(line)
+            if line.strip() == LOADED:
+                time.sleep(0.3)     # the UART drains what the earlier firmware wrote (its FIFO, then USB)
+                started()
+        rc = p.wait(timeout=600)
+    finally:
+        if p.poll() is None:
+            p.kill()
+    return rc, ''.join(out)
+
+
 def board_run(a, elf, log, decodes):
     """Load elf on the Arty and record its UART in log until decodes(log), --idle seconds of silence or --timeout.
     Returns an error message, or None."""
@@ -85,7 +116,6 @@ def board_run(a, elf, log, decodes):
     if not dev:
         sys.exit('no Arty UART found (Digilent FT2232H interface 1): give --uart')
     ser = serial.Serial(dev, 115200, timeout=0.1)
-    ser.reset_input_buffer()
     last = [time.time()]
     stop = threading.Event()
 
@@ -98,15 +128,14 @@ def board_run(a, elf, log, decodes):
                     f.flush()
                     last[0] = time.time()
     th = threading.Thread(target=record, daemon=True)
-    th.start()
+
+    def started():
+        ser.reset_input_buffer()
+        last[0] = time.time()
+        th.start()
     try:
-        cfg = os.path.join(a.cerise, 'fpga', 'arty', 'openocd.cfg')
-        ocd = ['openocd', '-c', 'set CERISE_RAW 0', '-c', 'tcl_port disabled', '-f', cfg, '-c', 'init',
-               '-c', 'reset halt', '-c', f'load_image {elf}', '-c', f'verify_image {elf}', '-c', 'resume 0',
-               '-c', 'shutdown']
-        p = run(ocd, capture_output=True, text=True, check=False, timeout=600)
-        out = p.stdout + p.stderr
-        if p.returncode != 0 or 'verified' not in out:
+        rc, out = load_and_start(a, elf, started)
+        if rc != 0 or 'verified' not in out or not th.is_alive():
             return f'OpenOCD could not load {elf} (bitstream loaded? make arty-program):\n{out[-800:]}'
         m = re.search(r'misa=0x([0-9a-fA-F]+)', out)
         if m and not int(m.group(1), 16) & (1 << 24):
@@ -128,7 +157,8 @@ def board_run(a, elf, log, decodes):
                     return None
     finally:
         stop.set()
-        th.join()
+        if th.ident is not None:
+            th.join()
         ser.close()
 
 

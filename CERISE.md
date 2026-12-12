@@ -56,11 +56,15 @@ python3 cerise_benchmark.py mldsa 87 --board
 runs the same firmware on an Arty A7-100T. The bitstream must have the RAMs the firmware is linked
 for: in the cerise clone, `make arty ARTY_CODE_KB=128 ARTY_DATA_KB=256`, then `make arty-program`
 with the same sizes. OpenOCD (`fpga/arty/openocd.cfg` of the cerise clone) loads the ELF over the
-board's USB-JTAG and starts it; the board's UART (found by its USB identity, or `--uart`) is
-recorded in `lbmk-uart-<name>-board.log` until its output decodes in full (the firmware then sends
-nothing more), `--idle` seconds pass without output (default 600) or `--timeout`. The report is
-then made as for the model. The core has no cache and the RAMs the same latency on both: the cycle
-counts of the board and of the model must be equal.
+board's USB-JTAG and starts it a second later. Coming out of the reset of `reset halt`, the hart
+runs for a moment before the halt takes effect (Cerise's debug module has no `resethaltreq`), and
+the firmware already in RAM sends its first frames again: the UART (found by its USB identity, or
+`--uart`) is recorded from the moment the new firmware is loaded, in
+`lbmk-uart-<name>-board.log`, until its output decodes in full (the firmware then sends nothing
+more), `--idle` seconds pass without output (default 600) or `--timeout`. The report is then made
+as for the model. The core has no cache and the RAMs the same latency on both: the cycle counts of
+the board and of the model are equal (checked on the QUICK sets of ML-KEM-768 and ML-DSA-87: the
+same cycles and stack for every operation and case).
 
 ## The target
 
