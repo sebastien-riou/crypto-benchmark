@@ -1,0 +1,51 @@
+# Benchmarking on Cerise
+
+Cerise is a 32-bit RISC-V core with CHERI (RV32Y, pure capability), in its own repository
+(`cerise`), with a reference SoC, an RTL model of it (Verilator) and an Arty A7 bitstream. The
+software target `rv32y-cerise` builds firmware for it; `cerise_benchmark.py` builds, runs it on the
+RTL model and reports, with the same tools as for a board. There is no lean-bsp package for Cerise,
+so `benchmark.py --hw-platform` does not drive it and its results are not a round of `results/`.
+
+## What it needs
+
+- A cerise clone next to this repository (`../cerise`, or `--cerise`), with the RTL model of the
+  RAMs the firmware is linked for: `make -C ../cerise/sim mem CODE_KB=128 DATA_KB=256`. 128 KiB of
+  code RAM and 256 KiB of data RAM are the defaults of `target/rv32y-cerise.cmake`
+  (`CERISE_CODE_SIZE`, `CERISE_DATA_SIZE`), the benchmark configuration of cerise's `PERF-PLAN.md`.
+- The Cerise toolchain (clang, lld and the run time), named by `CERISE_LLVM`: its install prefix or
+  the root of its package. `target/rv32y-cerise.cmake` includes its `cerise-toolchain.cmake`.
+- lean-benchmark built for `rv32y-cerise` (its `on/rv32y-cerise`, branch `cerise`: fixes for
+  pure-capability code), in the dist layout `link_ext.py` links: its `build-all-targets` builds the
+  target when `CERISE_LLVM` is set.
+- The library: for mlkem-fable5.2, `external-libs_git_ignore/fable` linked to its
+  `integration/crypto-benchmark/fable` (EXTERNAL_LIBRARIES.md). Its goal `fast` is its `fastest`
+  variant, in C on Cerise. ML-DSA's prepared keys are left out on this target: with fastest
+  signing's stack they do not fit 256 KiB of data RAM.
+
+## Running
+
+```
+CERISE_LLVM=... python3 cerise_benchmark.py mlkem 768 --quick
+CERISE_LLVM=... python3 cerise_benchmark.py mldsa 87 --max-cycles -1
+```
+
+`--quick` builds with `QUICK=1`: a fixed subset of the test cases with 1 trial each, for tracking
+changes between full runs (ML-KEM: the first worst case and the first key of the average set;
+ML-DSA: three 69-byte messages, see `libmldsa-lbmk/source/core.c`). Its results carry
+`"subset" "quick"`: `format_results.py` reports them only with `--quick`.
+
+`--max-cycles` is the model's cycle limit (default -1, none); `--timeout` limits the run in seconds
+of the host. The firmware's UART output and the build's output are kept in
+`build/rv32y-cerise/logs/`, the pickle of the run in this folder, as for a board. `--uart-log`
+decodes and reports a log made elsewhere, such as the board's UART.
+
+The model runs about 0.7 million cycles per second: ML-KEM-768 with `--quick` takes 40 seconds.
+
+## The target
+
+- `target/rv32y-cerise.cmake`: the Cerise toolchain's CMake file, the RAM sizes and a 128 KiB stack
+  (a power of 2, which the run time aligns to its size). Start-up code, linker script, stack and
+  heap are the run time's. `-Wcheri-provenance` is an error.
+- `target/rv32y-cerise/hal.c`: the UART through the run time, the 64-bit cycle counter (`cycle`
+  and `cycleh`) at 50 MHz, the Arty's clock; `-DCERISE_CLK_HZ=<Hz>` for another bitstream. There
+  is no receive path: `RAW_COM=1` builds only.

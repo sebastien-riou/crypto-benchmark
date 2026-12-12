@@ -39,6 +39,7 @@ AES-128 CMAC, the one algorithm that fits, was measured on the smallest board, t
   - Microchip PolarFire SoC Discovery Kit (MPFS095T, RV64 E51 and U54): `mpfs-disco-kit`
   - STMicroelectronics NUCLEO-L011K4 (STM32L011, Cortex-M0+, 2 KiB of RAM: AES only): `nucleo-l011`
   - the CPUs Renode emulates
+  - Cerise (RV32Y, CHERI), on its RTL model: `rv32y-cerise` ([CERISE.md](CERISE.md))
 - Algorithms ([ALGORITHMS.md](ALGORITHMS.md)):
   - [ML-DSA](ALGORITHMS.md#ml-dsa)
   - [ML-KEM](ALGORITHMS.md#ml-kem)
@@ -77,5 +78,6 @@ pipenv run python benchmark.py --hw-platform pico2 --cores rv32imcb --lib pqrv -
 | [CYCLE_COUNTS.md](CYCLE_COUNTS.md) | how cycle counts are measured, and the counter of each architecture |
 | [MEASURES.md](MEASURES.md) | how footprints are computed, and the instructions with data-dependent timing |
 | [RENODE.md](RENODE.md) | benchmarking without a board, in Renode, and its raw results |
+| [CERISE.md](CERISE.md) | benchmarking on Cerise's RTL model (`rv32y-cerise`) |
 | [DEBUGGING.md](DEBUGGING.md) | debugging a firmware in Renode or as a Linux program |
 | [results](results) | the published rounds of measures |
