@@ -39,6 +39,7 @@ class PqMicroLibCore:
             'cortex-m55',
             'rv32imcb',
             'rv32imc',
+            'rv32-ibex-arty',
             'rv64imc'
             ]
 

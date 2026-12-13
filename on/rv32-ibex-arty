@@ -1,0 +1,2 @@
+add_definitions( -DCPU=rv32-ibex-arty )
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32-ibex-arty/generic.cmake")
