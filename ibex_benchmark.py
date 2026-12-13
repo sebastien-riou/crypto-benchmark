@@ -141,8 +141,10 @@ def main():
             cfg = os.path.join(os.environ.get('CERISE', os.path.join(ROOT, '..', 'cerise')), 'fpga', 'arty',
                                'openocd.cfg')
             cb.run(['openocd', '-c', 'set CERISE_RAW 1', '-f', cfg, '-c', f'init; pld load 0 {bit}; shutdown'])
-        # cerise_benchmark's board run, with this loader (no misa check: OpenOCD prints none here)
+        # cerise_benchmark's board run, with this loader. Its misa check (OpenOCD prints misa) wants a core without
+        # CHERI, as Ibex is: no Y (bit 24)
         cb.load_and_start = load_and_start
+        cb.NO_CHERI = True
         lbmk = [*python, os.path.join(ROOT, '..', 'lean-benchmark', 'lean_benchmark.py'), '--uart-log', log]
         err = cb.board_run(a, elf, log, lambda: subprocess.run(lbmk + ['--write-pickle', '0', '--details', '0'],
                                                                 cwd=ROOT, stdout=subprocess.DEVNULL,
