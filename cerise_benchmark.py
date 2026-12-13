@@ -40,7 +40,10 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TARGET = 'rv32y-cerise'
+# --no-cheri: the core built without CHERI (cerise_core parameter CHERI = 0), the target rv32-cerise-nocheri. Read
+# before the arguments are parsed: the defaults of the help name the target.
+NO_CHERI = '--no-cheri' in sys.argv[1:]
+TARGET = 'rv32-cerise-nocheri' if NO_CHERI else 'rv32y-cerise'
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87')}
 
@@ -138,8 +141,9 @@ def board_run(a, elf, log, decodes):
         if rc != 0 or 'verified' not in out or not th.is_alive():
             return f'OpenOCD could not load {elf} (bitstream loaded? make arty-program):\n{out[-800:]}'
         m = re.search(r'misa=0x([0-9a-fA-F]+)', out)
-        if m and not int(m.group(1), 16) & (1 << 24):
-            return f'the bitstream on the board is the core without CHERI (misa 0x{m.group(1)})'
+        if m and bool(int(m.group(1), 16) & (1 << 24)) == NO_CHERI:
+            return (f'the bitstream on the board is the core {"with" if NO_CHERI else "without"} CHERI '
+                    f'(misa 0x{m.group(1)}){": drop --no-cheri" if NO_CHERI else ": give --no-cheri"}')
         start = time.time()
         checked = 0
         while True:
@@ -175,6 +179,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('algo', choices=sorted(PSETS))
     ap.add_argument('pset')
+    ap.add_argument('--no-cheri', action='store_true',
+                    help='the core built without CHERI: target rv32-cerise-nocheri, the model or bitstream with CHERI = 0')
     ap.add_argument('--lib', default='FABLE', help='CRYPTO_LIB (default FABLE)')
     ap.add_argument('--goal', default='fast', help='the goal (default fast)')
     ap.add_argument('--quick', action='store_true',
@@ -189,7 +195,7 @@ def main():
     ap.add_argument('--code-size', default='128K', help="the model's code RAM (default 128K)")
     ap.add_argument('--data-size', default='256K', help="the model's data RAM (default 256K)")
     ap.add_argument('--logs', default=os.path.join(ROOT, 'build', TARGET, 'logs'),
-                    help='where the build and UART logs go (default build/rv32y-cerise/logs)')
+                    help=f'where the build and UART logs go (default build/{TARGET}/logs)')
     ap.add_argument('--board', action='store_true',
                     help='run on the Arty (bitstream with the same RAMs loaded) instead of the RTL model')
     ap.add_argument('--uart', help="--board: the board's UART (default: found by its USB identity)")
@@ -242,11 +248,14 @@ def main():
     elif not a.uart_log:
         code_kb = a.code_size.rstrip('Kk')
         data_kb = a.data_size.rstrip('Kk')
-        model = a.model or os.path.join(a.cerise, 'build', f'sim_mem{code_kb}k_{data_kb}k', 'Vtb_top')
+        model = a.model or os.path.join(a.cerise, 'build', f'sim{"_nocheri" if NO_CHERI else ""}_mem{code_kb}k_{data_kb}k',
+                                        'Vtb_top')
         if not os.path.exists(model):
-            sys.exit(f'{model} is missing: make -C {a.cerise}/sim mem CODE_KB={code_kb} DATA_KB={data_kb}')
+            sys.exit(f'{model} is missing: make -C {a.cerise}/sim mem CODE_KB={code_kb} DATA_KB={data_kb}'
+                     f'{" MEM_CHERI=0" if NO_CHERI else ""}')
         sim = [*python, os.path.join(a.cerise, 'tools', 'cerise_sim.py'), elf, '--model', model,
-               '--code-size', a.code_size, '--data-size', a.data_size, '--max-cycles', a.max_cycles]
+               '--code-size', a.code_size, '--data-size', a.data_size, '--max-cycles', a.max_cycles,
+               *(['--no-cheri'] if NO_CHERI else [])]
         start = time.time()
         with open(log, 'wb') as f:
             try:
