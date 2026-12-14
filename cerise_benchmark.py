@@ -45,7 +45,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 NO_CHERI = '--no-cheri' in sys.argv[1:]
 TARGET = 'rv32-cerise-nocheri' if NO_CHERI else 'rv32y-cerise'
 ELF = 'lbmk-test.elf'
-PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87')}
+PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87'), 'fndsa': ('512',)}
 
 
 def run(cmd, **kw):

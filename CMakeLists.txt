@@ -205,6 +205,12 @@ IF ( ${CRYPTO_LIB} STREQUAL "STUB" )
 	set( CRYPTO_LIB_SUPPORTED TRUE )
 ENDIF()
 
+IF ( ${CRYPTO_LIB} STREQUAL "FORTRESS" )
+	# FN-DSA-512 verify of pqs-fw-fortress-rot (libfndsa-lbmk, crypto-libraries/fortress.py)
+	set( FNDSA_LIB "FORTRESS" )
+	set( CRYPTO_LIB_SUPPORTED TRUE )
+ENDIF()
+
 # External library: a folder outside of version control, see EXTERNAL_LIBRARIES.md
 if(NOT DEFINED EXTERNAL_LIBS_DIR)
 set(EXTERNAL_LIBS_DIR ${CMAKE_SOURCE_DIR}/external-libs_git_ignore)
