@@ -1,5 +1,6 @@
 // With FNDSA_EXTERNAL (CRYPTO_LIB of an external library with fndsa.cmake, e.g. FABLE): fndsa_verify() of the
-// external library's fndsa.h on the same vector, without the steps.
+// external library's fndsa.h on the same vector, without the steps; or with PSET=1024, FN-DSA-1024 on
+// fndsa1024_kat.h (the firmware verifies FN-DSA-512 only).
 // FN-DSA-512 verify of pqs-fw-fortress-rot (fw/crypto/fndsa): the firmware's backend, pqs_fndsa_backend_verify(),
 // on the firmware's known-answer vector (tests/fndsa_verify_test/host/fndsa_kat.h), plus its three steps alone.
 // The library (libfndsa-fortress.a, ../fndsa-fortress) is the firmware's verify set with the firmware's defines;
@@ -9,7 +10,19 @@
 #include <stdbool.h>
 #include <string.h>
 #include "lbmk.h"
+#ifndef PSET
+#define PSET 512
+#endif
+#if PSET == 1024
+#ifndef FNDSA_EXTERNAL
+#error "FN-DSA-1024: an external library only (the firmware verifies FN-DSA-512)"
+#endif
+#include "fndsa1024_kat.h"
+#elif PSET == 512
 #include "fndsa_kat.h"
+#else
+#error "PSET: 512 or 1024"
+#endif
 #ifdef FNDSA_EXTERNAL
 // an external library with the API of mlkem-fable5.2's fndsa.h: fndsa_verify() alone, on the same vector
 #include "fndsa.h"
@@ -41,21 +54,26 @@ void throw_exception(uint32_t err_code){
 #define str(s) #s
 #define NELEM(x) (sizeof((x)) / sizeof((x)[0]))
 
-#ifndef PSET
-#define PSET 512
-#endif
 #ifdef FNDSA_EXTERNAL
 #define IMPL_NAME "external-fndsa-verify"
 #else
 #define IMPL_NAME "fortress-fndsa-verify"
 #endif
 
+#if PSET == 1024
+#define LOGN 10u
+#define PK_LEN 1793u
+#define SIG_LEN 1280u
+#define TV_NAME "fable-fndsa1024-vec30"
+#else
 #define LOGN 9u
+#define PK_LEN 897u
+#define SIG_LEN 666u
+#define TV_NAME "fortress-fndsa-kat"
+#endif
 #define N (1u << LOGN)
 #define NONCE_LEN 40u
 #define SIG_BODY_OFF (1u + NONCE_LEN)
-#define PK_LEN 897u
-#define SIG_LEN 666u
 
 static uint8_t sig_bad[SIG_LEN];
 static volatile uint32_t last_result;
@@ -164,7 +182,7 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
     "impl_name", IMPL_NAME,
     LBMK_BUILD_INFO,
     "sw_version", xstr(GIT_VERSION),
-    "tv_name", "fortress-fndsa-kat",
+    "tv_name", TV_NAME,
   };
   const unsigned int n_all_info = ninfo+NELEM(sw_build_info);
   const char*all_info[n_all_info];
