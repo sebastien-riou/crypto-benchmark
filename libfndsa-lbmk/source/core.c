@@ -1,3 +1,5 @@
+// With FNDSA_EXTERNAL (CRYPTO_LIB of an external library with fndsa.cmake, e.g. FABLE): fndsa_verify() of the
+// external library's fndsa.h on the same vector, without the steps.
 // FN-DSA-512 verify of pqs-fw-fortress-rot (fw/crypto/fndsa): the firmware's backend, pqs_fndsa_backend_verify(),
 // on the firmware's known-answer vector (tests/fndsa_verify_test/host/fndsa_kat.h), plus its three steps alone.
 // The library (libfndsa-fortress.a, ../fndsa-fortress) is the firmware's verify set with the firmware's defines;
@@ -7,10 +9,17 @@
 #include <stdbool.h>
 #include <string.h>
 #include "lbmk.h"
+#include "fndsa_kat.h"
+#ifdef FNDSA_EXTERNAL
+// an external library with the API of mlkem-fable5.2's fndsa.h: fndsa_verify() alone, on the same vector
+#include "fndsa.h"
+#define PQS_FNDSA_BACKEND_OK 0u
+#define PQS_FNDSA_BACKEND_VERIFY_FAILED ((uint32_t)-1)
+#else
 #include "pqs_algo.h"
 #include "pqs_fndsa_backend.h"
 #include "inner.h"
-#include "fndsa_kat.h"
+#endif
 
 static jmp_buf main_exception_ctx;
 static jmp_buf*exception_ctx = &main_exception_ctx;
@@ -35,7 +44,11 @@ void throw_exception(uint32_t err_code){
 #ifndef PSET
 #define PSET 512
 #endif
+#ifdef FNDSA_EXTERNAL
+#define IMPL_NAME "external-fndsa-verify"
+#else
 #define IMPL_NAME "fortress-fndsa-verify"
+#endif
 
 #define LOGN 9u
 #define N (1u << LOGN)
@@ -44,10 +57,11 @@ void throw_exception(uint32_t err_code){
 #define PK_LEN 897u
 #define SIG_LEN 666u
 
-// the backend's workspace: a context slot of the firmware (8-byte aligned)
-static uint64_t ctx_buf[(PQS_FNDSA_CTX_SIZE + 7) / 8];
 static uint8_t sig_bad[SIG_LEN];
 static volatile uint32_t last_result;
+#ifndef FNDSA_EXTERNAL
+// the backend's workspace: a context slot of the firmware (8-byte aligned)
+static uint64_t ctx_buf[(PQS_FNDSA_CTX_SIZE + 7) / 8];
 
 // the steps alone, in the backend's order (pqs_fndsa_backend.c)
 static inner_shake256_context step_hash;
@@ -55,6 +69,7 @@ static uint16_t step_h[N];
 static uint16_t step_c0[N];
 static int16_t step_s2[N];
 static uint16_t step_tmp[N];
+#endif
 
 static void verify_args(uintptr_t*args){
   args[0] = (uintptr_t)fndsa_kat_sig;
@@ -67,9 +82,14 @@ static void verify_reject_args(uintptr_t*args){
   args[1] = PQS_FNDSA_BACKEND_VERIFY_FAILED;
 }
 static uint64_t verify_dut(uintptr_t*args){
+#ifdef FNDSA_EXTERNAL
+  last_result = (uint32_t)fndsa_verify((const uint8_t*)args[0], SIG_LEN, fndsa_kat_msg, sizeof(fndsa_kat_msg),
+                                       fndsa_kat_pk);
+#else
   last_result = pqs_fndsa_backend_verify(ctx_buf, sizeof(ctx_buf), PQS_FNDSA_512, fndsa_kat_pk,
                                          (const uint8_t*)args[0], SIG_LEN, fndsa_kat_msg, sizeof(fndsa_kat_msg),
                                          NULL, 0);
+#endif
   return 0;
 }
 static void verify_post(tlv_t*extra, uintptr_t*args, uint64_t output){
@@ -77,6 +97,7 @@ static void verify_post(tlv_t*extra, uintptr_t*args, uint64_t output){
   if(last_result != args[1]) throw_exception(ERROR_SANITY_CHECK | 1);
 }
 
+#ifndef FNDSA_EXTERNAL
 static void decode_args(uintptr_t*args){ (void)args; }
 static uint64_t decode_dut(uintptr_t*args){
   (void)args;
@@ -113,6 +134,7 @@ static uint64_t ntt_dut(uintptr_t*args){
   last_result = Zf(verify_raw)(step_c0, step_s2, step_h, LOGN, (uint8_t*)step_tmp);
   return 0;
 }
+#endif
 
 #if defined(QUICK) && QUICK
 #define NTRIALS 1
@@ -127,9 +149,11 @@ static uint64_t ntt_dut(uintptr_t*args){
 static benchmark_setup_t setups[] = {
   SETUP("fndsa_verify", "fndsa_verify", verify, verify_post),
   SETUP("fndsa_verify", "fndsa_verify_reject", verify_reject, verify_post),
+#ifndef FNDSA_EXTERNAL  // the steps: the firmware's functions
   SETUP("fndsa_decode", "fndsa_decode", decode, step_post),
   SETUP("fndsa_hash_to_point", "fndsa_hash_to_point", hash, step_post),
   SETUP("fndsa_ntt_verify", "fndsa_ntt_verify", ntt, step_post),
+#endif
 };
 
 void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){

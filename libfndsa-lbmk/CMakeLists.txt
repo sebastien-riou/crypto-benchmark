@@ -26,15 +26,31 @@ elseif(TARGET_CPU STREQUAL "rv32-ibex-arty")
 else()
   set(FNDSA_TC llvm)
 endif()
-set(FNDSA_LIB_A ${FNDSA_FORTRESS_DIR}/out/${FNDSA_TC}/libfndsa-fortress.a)
+IF ( FNDSA_LIB STREQUAL "EXTERNAL" )
+	# an external library (EXTERNAL_LIBRARIES.md) with fndsa_verify() of fndsa.h (mlkem-fable5.2's API): its
+	# fndsa.cmake sets EXTERNAL_FNDSA_ARCHIVES (members *.obj) and EXTERNAL_INCLUDE_DIRS. The vector is the
+	# firmware's known-answer vector all the same.
+	include(${EXTERNAL_LIB_DIR}/fndsa.cmake)
+	set(FNDSA_LIB_A ${EXTERNAL_FNDSA_ARCHIVES})
+	IF ( NOT EXISTS ${FNDSA_LIB_A} )
+		MESSAGE( FATAL_ERROR "${CRYPTO_LIB} is not built for ${TARGET_CPU} (${FNDSA_LIB_A} is missing)" )
+	ENDIF()
+ELSE()
+	set(FNDSA_LIB_A ${FNDSA_FORTRESS_DIR}/out/${FNDSA_TC}/libfndsa-fortress.a)
+ENDIF()
 MESSAGE("FNDSA library: " ${FNDSA_LIB_A})
 
 add_library(${LIB} STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/source/core.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/sha-256.c
 )
+IF ( FNDSA_LIB STREQUAL "EXTERNAL" )
+target_compile_definitions(${LIB} PRIVATE FNDSA_EXTERNAL)
+target_include_directories(${LIB} PRIVATE ${EXTERNAL_INCLUDE_DIRS})
+ELSE()
 # the firmware's defines for the library's headers (fw/crypto/fndsa/CMakeLists.txt)
 target_compile_definitions(${LIB} PRIVATE PQS_FNDSA_EXTERNAL_SHAKE FALCON_PREFIX=pqs_fndsa FALCON_PREFIX_REF=pqs_fndsa_ref)
+ENDIF()
 target_include_directories(${LIB}
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
