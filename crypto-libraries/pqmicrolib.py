@@ -19,8 +19,11 @@ class PqMicroLibCore:
 
     @classmethod
     def preset(cls, sw_target, goal):
-        """pqmicrolib-library preset name of 'sw_target' for 'goal'."""
-        return f'{sw_target}-{cls.TIERS[goal]}'
+        """pqmicrolib-library preset name of 'sw_target' for 'goal'.
+
+        PQMICROLIB_PRESET_SUFFIX, when set, is appended (e.g. '-cerisebuild' for rv32-ibex-arty-fast-cerisebuild:
+        rv32-cerise-nocheri's library build, without LTO or Zbs, run on Ibex as the control)."""
+        return f'{sw_target}-{cls.TIERS[goal]}' + os.environ.get('PQMICROLIB_PRESET_SUFFIX', '')
 
     @classmethod
     def link_dirs(cls, sw_target, goal, algo):
@@ -40,6 +43,8 @@ class PqMicroLibCore:
             'rv32imcb',
             'rv32imc',
             'rv32-ibex-arty',
+            # Cerise without CHERI: built with GCC and no LTO (its firmware is linked by LLVM's lld)
+            'rv32-cerise-nocheri',
             'rv64imc'
             ]
 
