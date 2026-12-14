@@ -65,6 +65,12 @@ string(REPLACE "ORIGIN = 0x20000000, LENGTH = 64K" "ORIGIN = 0x20000000, LENGTH 
 file(WRITE "${_cerise_lddir}/cerise-memory.ld" "${_cerise_mem}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT
     "-Wl,--defsym=__stack_size=${CERISE_STACK_SIZE} -nostdlib -fuse-ld=lld -L${_cerise_lddir} -L${CERISE_SYSROOT}/lib -Wl,-T,cerise.ld")
+# CERISE_LINK_LTO=1 (environment): link with LTO, from the bitcode of fat LTO objects: a library built by the Cerise
+# LLVM toolchain with -flto -ffat-lto-objects (pqmicrolib-library's rv32-cerise-nocheri-fast-llvm). Without it, lld
+# links the machine code of such objects. Objects without bitcode are linked as before.
+if("$ENV{CERISE_LINK_LTO}")
+  string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " -flto -Wl,--fat-lto-objects")
+endif()
 set(CMAKE_C_STANDARD_LIBRARIES "-Wl,--start-group -lc -lcerise -lclang_rt.builtins -Wl,--end-group")
 set(CMAKE_CXX_STANDARD_LIBRARIES "${CMAKE_C_STANDARD_LIBRARIES}")
 set(CMAKE_ASM_STANDARD_LIBRARIES "${CMAKE_C_STANDARD_LIBRARIES}")
