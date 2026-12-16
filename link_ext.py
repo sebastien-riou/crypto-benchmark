@@ -21,7 +21,7 @@ def main(*,preset='minSizeRel', goal=None):
     (manifests with custom_ids()) are linked the same way, in .../<algo>/custom_<hash>/<library>/.
 
     goal: optional, recorded in goal.txt as the goal of a ./buildit run without GOAL=<goal>."""
-    targets = ['cortex-m0plus','cortex-m3','cortex-m4','cortex-m7','cortex-m33','cortex-m52','cortex-m55','rv32i','rv32imc','rv32imcb','rv64imc','rv64imac','rv64gc','linux']
+    targets = ['cortex-m0plus','cortex-m3','cortex-m4','cortex-m7','cortex-m33','cortex-m52','cortex-m55','rv32i','rv32imc','rv32imcb','rv64imc','rv64imac','rv64gc','linux','native']
     libs = ['pqcrystals-mldsa-lowram','libtomcrypt','lean-benchmark','pqrv'] #,'fpfp']
 
     # the pqmicrolib-library checkout PQMICROLIB_SRC names (crypto-libraries/pqmicrolib.py), seen from target/ext
@@ -104,23 +104,26 @@ def main(*,preset='minSizeRel', goal=None):
             os.makedirs(dst_dir,exist_ok=True)
             os.symlink(os.path.join(up,subdir),subdir_dst,target_is_directory=True)
 
+    # the host as a lean-bsp board (target native, on/native) uses the builds made for target linux
+    build_of = {'native': 'linux'}
     for libname in libs:
         for targetname in targets:
+            build = build_of.get(targetname, targetname)
             match(libname):
                 case 'pqcrystals-mldsa-lowram':
-                    source_lib = f'{LOWRAM}/build/{targetname}/lib{libname}'
+                    source_lib = f'{LOWRAM}/build/{build}/lib{libname}'
                     source_h = f'{LOWRAM}/include'
                 case 'libtomcrypt':
-                    source_lib = TOMCRYPT + f'/build/{targetname}'
+                    source_lib = TOMCRYPT + f'/build/{build}'
                     source_h = TOMCRYPT + '/src/headers'
                 case 'lean-benchmark':
-                    source_lib = LBMK + f'/build/{targetname}/lib{libname}'
+                    source_lib = LBMK + f'/build/{build}/lib{libname}'
                     source_h = LBMK + '/include'
                 case 'pqrv':
-                    source_lib = f'{PQRV}/build/{targetname}/lib'
+                    source_lib = f'{PQRV}/build/{build}/lib'
                     source_h = f'{PQRV}/include'
                 case 'fpfp':
-                    source_lib = f'{FPFP}/build/{targetname}/lib{libname}'
+                    source_lib = f'{FPFP}/build/{build}/lib{libname}'
                     source_h = f'{FPFP}/include'
                 case _:
                     raise RuntimeError(f'missing case for "{libname}"')

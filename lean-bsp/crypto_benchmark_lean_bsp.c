@@ -316,7 +316,11 @@ int app_main(void) {
 #elif defined(ICACHE_INFO)
         "ICACHE", icache_enabled() ? "enabled" : "disabled",
 #endif
-#if defined(CB_NO_CACHE_CLEAR)
+#if defined(CB_NO_CACHE_CLEAR) && CB_NO_CACHE_CLEAR == 2
+        /* a native process (lean-bsp-linux-host): no cache is cleared, every trial runs with the caches as the
+           previous one left them (the first trial of an operation is the cold one) */
+        "cache_clear", "none",
+#elif defined(CB_NO_CACHE_CLEAR)
         /* bsp_clear_caches cannot invalidate the data cache here (the PolarFire's U54, app.toml): the figures are
            measured with a warm data cache, only the instruction cache is cleared (fence.i) */
         "cache_clear", "icache-only",

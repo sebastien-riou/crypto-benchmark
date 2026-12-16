@@ -24,8 +24,13 @@ def format_size_kib(num: int, *,precision=2) -> str:
     out = f'{r:.{precision}f}'
     return out
 
+# The unit of the performance tables: millions of cycles, except on the host (software target native, the
+# lean-bsp-linux-host board), whose counter counts nanoseconds (1 GHz): there microseconds, set by main()
+PERF_UNIT = 'million cycles'
+PERF_DIVIDER = 1000*1000
+
 def format_number_millions(num: int, *,precision=2) -> str:
-    divider = 1000*1000
+    divider = PERF_DIVIDER
     r = num/divider
     out = f'{r:.{precision}f}'
     return out
@@ -76,7 +81,7 @@ def gen_latex_perf_table(libs,*, lib_list=None, pset_list=None, op_list=None) ->
     \begin{table}[H]
     \centering
     \setlength{\belowcaptionskip}{2pt}
-    \caption{Performance for a 69-byte message and zero-length context (in million cycles).}
+    \caption{Performance for a 69-byte message and zero-length context (in @PERF_UNIT@).}
     \label{tab:mldsa-perf}
     \footnotesize
     \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}|l|r|r|r|r|r|}
@@ -117,14 +122,14 @@ def gen_latex_perf_table(libs,*, lib_list=None, pset_list=None, op_list=None) ->
     \end{minipage}
     \end{table}
     """
-    return out
+    return out.replace('@PERF_UNIT@', PERF_UNIT)
 
 def gen_latex_perf_vs_msg_len_table(libs,*, lib_list=None, pset_list=None, op_list=None) -> str:
     out = r"""
     \begin{table}[H]
     \centering
     \setlength{\belowcaptionskip}{2pt}
-    \caption{Performance vs message length, zero-length context (in million cycles).}
+    \caption{Performance vs message length, zero-length context (in @PERF_UNIT@).}
     \label{tab:mldsa-perf}
     \footnotesize
     \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}|l|r|r|r|r|r|}
@@ -174,7 +179,7 @@ def gen_latex_perf_vs_msg_len_table(libs,*, lib_list=None, pset_list=None, op_li
     \end{minipage}
     \end{table}
     """
-    return out
+    return out.replace('@PERF_UNIT@', PERF_UNIT)
 
 def gen_csv_footprint_table(libs,*, pset_list=None) -> str:
     out = 'Memory footprint for all benchmarked operations (in KiB).\n'
@@ -195,7 +200,7 @@ def gen_csv_footprint_table(libs,*, pset_list=None) -> str:
     return out
 
 def gen_csv_perf_table_mldsa(libs,*, lib_list=None, pset_list=None, op_list=None) -> str:
-    out = 'Performance for a 69-byte message and zero-length context (in million cycles).\n'
+    out = f'Performance for a 69-byte message and zero-length context (in {PERF_UNIT}).\n'
     out += 'Implementation,Level,Operation,Minimum,Average(a),Worst observed(b)\n'
 
     for lib in sorted(libs.keys()):
@@ -229,13 +234,13 @@ def gen_csv_perf_table_mlkem(libs,*, lib_list=None, pset_list=None, op_list=None
     # core_stream.h)
     single = btvg and all({c['role'] for c in r['cases']} == {'average'} for r in records)
     if single:
-        out = 'Performance on one key of a BTVG-MLKEM average set (in million cycles).\n'
+        out = f'Performance on one key of a BTVG-MLKEM average set (in {PERF_UNIT}).\n'
         out += 'Implementation,Level,Operation,Minimum,Average,Maximum\n'
     elif btvg:
-        out = 'Performance on the test vectors of BTVG-MLKEM (in million cycles).\n'
+        out = f'Performance on the test vectors of BTVG-MLKEM (in {PERF_UNIT}).\n'
         out += 'Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)\n'
     else:
-        out = 'Performance over all test cases (in million cycles).\n'
+        out = f'Performance over all test cases (in {PERF_UNIT}).\n'
         out += 'Implementation,Level,Operation,Minimum,Average,Worst observed(a)\n'
 
     for lib in sorted(libs.keys()):
@@ -393,6 +398,11 @@ def main(args_target,args_algo,format,*,
          args_sanity_tv=False,
          file=None):
     
+    global PERF_UNIT, PERF_DIVIDER
+    if args_target == 'native':
+        PERF_UNIT, PERF_DIVIDER = 'microseconds', 1000
+    else:
+        PERF_UNIT, PERF_DIVIDER = 'million cycles', 1000*1000
     libs = {}
     wraps_corrected = set() # rows whose reading the host corrected for cycle counter wraps (notes)
     wraps_ambiguous = set()

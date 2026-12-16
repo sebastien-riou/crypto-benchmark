@@ -44,6 +44,18 @@ class LeanBspError(RuntimeError):
     pass
 
 
+def _host_cpu():
+    """The model name of this machine's CPU (/proc/cpuinfo), or None."""
+    try:
+        with open('/proc/cpuinfo') as f:
+            for line in f:
+                if line.startswith('model name'):
+                    return line.split(':', 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
 def _command(env, default, *args):
     return [*shlex.split(os.environ.get(env, default)), *args]
 
@@ -99,11 +111,17 @@ class LeanBspPlatform:
             self._checked_targets = targets
         return self._checked_targets
 
+    @staticmethod
+    def _native(t):
+        """A target that runs as a process of this machine (lean-bsp-linux-host), not on a board."""
+        return t.get('run_mode') == 'native-process'
+
     def _check_compiler(self, t):
-        """buildit, run just before, compiled with the {triple}-gcc of PATH (target/gcc-*.cmake)."""
+        """buildit, run just before, compiled with the {triple}-gcc of PATH (target/gcc-*.cmake), or for a native
+        target with the gcc of PATH (on/native)."""
         if t.get('toolchain_problem'):
             raise LeanBspError(f'{self.bsp} {t["name"]}: {t["toolchain_problem"]}')
-        cc = shutil.which(f'{t["toolchain"]}-gcc')
+        cc = shutil.which(t['toolchain'] if self._native(t) else f'{t["toolchain"]}-gcc')
         cc = os.path.abspath(cc) if cc else None  # not resolved, as lean-bsp does it
         if cc != t['cc']:
             raise LeanBspError(f'{self.bsp} {t["name"]} links with {t["cc"]}, buildit compiles with {cc} (the '
@@ -146,8 +164,12 @@ class LeanBspPlatform:
         # a core set of several cores: the glue's helper code, for that many helpers (one-core firmwares go without)
         helpers = cores.count(core_set) - 1 if core_set else 0
         extra = ['--define', f'CB_HELPERS={helpers}'] if helpers else []
+        if self._native(self._target(sw_target)):
+            # a process of this machine: nothing can clear its caches, and on such a CPU warm caches are what a
+            # latency is measured with (info field cache_clear=none)
+            extra += ['--define', 'CB_NO_CACHE_CLEAR=2']
         # a target that cannot clear its caches (the PolarFire's U54: its data cache): the results say so (app.toml)
-        if not self.cacheless and not self._target(sw_target).get('primitives', {}).get('cache_clear', True):
+        elif not self.cacheless and not self._target(sw_target).get('primitives', {}).get('cache_clear', True):
             logging.warning(f'{self.bsp} {sw_target}: the BSP cannot clear the data cache, the figures are measured '
                             f'with a warm data cache (info field cache_clear=icache-only)')
             extra += ['--define', 'CB_NO_CACHE_CLEAR=1']
@@ -175,6 +197,8 @@ class LeanBspPlatform:
         """The chip, for the titles of a round's figures: the most specific of the MCU's families (STM32L552,
         RP2350...), else the BSP's name."""
         families = (self.capabilities().get('mcu') or {}).get('families') or []
+        if not families and self.sw_target is not None and self._native(self._target(self.sw_target)):
+            return _host_cpu() or self.bsp
         return families[-1] if families else self.bsp
 
     def versions(self, sw_target):
@@ -195,9 +219,13 @@ class LeanBspPlatform:
             clone = out([lbsp[0], '-c', 'import leanbsp, os; '
                          'print(os.path.dirname(os.path.dirname(os.path.abspath(leanbsp.__file__))))'])
             lean_bsp += f', commit {commit_of(clone)}'
+        host = []
+        if self._native(t):
+            # the machine is the board: its CPU, and the CPUs the benchmark was pinned to (LEAN_BSP_CPUS)
+            host = [f'host CPU: {_host_cpu() or "?"}, pinned to CPUs {os.environ.get("LEAN_BSP_CPUS") or "any"}']
         return [lean_bsp,
                 f'BSP {caps["name"]} {caps.get("version", "?")} (contract {caps.get("contract_version", "?")}), '
-                f'commit {commit_of(caps["path"])}',
+                f'commit {commit_of(caps["path"])}', *host,
                 # the compiler's name, not its path: the version line says which build it is (xPack...)
                 f'{t["name"]} compiler: {os.path.basename(t["cc"])}, '
                 f'{(out([t["cc"], "--version"]).splitlines() or ["?"])[0]}']
@@ -206,6 +234,8 @@ class LeanBspPlatform:
         """Brings the board back before a new try of a run that failed: its port on lean-hwbridge closed, the board
         power cycled, then back on the bridge (the Pico 2 takes a few seconds to come back on USB). Best effort: a
         step that fails is logged, and the new try says whether the board is back."""
+        if self.sw_target is not None and self._native(self._target(self.sw_target)):
+            return  # a native process: the next run starts a new one
         board = os.environ.get('HWBRIDGE_BOARD', self.bsp)
         for args in (('serial', 'close', board), ('power', board, 'cycle', '--off-s', '2')):
             done = subprocess.run(_command('HWBRIDGE', 'hwbridge', *args), capture_output=True, text=True)
@@ -220,6 +250,13 @@ class LeanBspPlatform:
         logging.warning(f'{board} is not back on lean-hwbridge after its power cycle')
 
     def com_device_cmd(self):
+        if self.sw_target is not None and self._native(self._target(self.sw_target)):
+            # a native process: its pseudo-terminal, which the BSP links as uart0 in the build folder when the
+            # run starts (lbsp run --detach), before get-results opens it
+            t = self._target(self.sw_target)
+            return {
+                'cmd': ['echo', os.path.join(self.path, 'build', self.bsp, t['name'], 'uart0')]
+            }
         # get-results opens the port through the bridge
         return {
             'cmd': ['echo', f'hwbridge:{os.environ.get("HWBRIDGE_BOARD", self.bsp)}']

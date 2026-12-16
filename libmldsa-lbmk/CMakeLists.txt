@@ -74,7 +74,19 @@ IF ( ${MLDSA_LIB} STREQUAL "MLDSA_NATIVE" )
 	ENDIF()
 	# the options of crypto-libraries/mldsa-native.py
 	goal_opt( MLDSA_NATIVE_REDUCE_RAM reduce_ram ${MLDSA_NATIVE_GOAL_REDUCE_RAM} )
-	goal_opt( MLDSA_NATIVE_OPT opt -Os )
+	IF ( ${TARGET_CPU} STREQUAL "native" )
+		# the host (on/native): mldsa-native's x86-64 backends (arithmetic and Keccak-f1600 four at a time, AVX2)
+		# need the instruction set of x86-64-v3, which the target's flags do not give; -O3, mldsa-native's own
+		# choice (the -Os below was measured on microcontrollers)
+		goal_opt( MLDSA_NATIVE_MARCH march x86-64-v3 )
+		goal_opt( MLDSA_NATIVE_OPT opt -O3 )
+		set( MLDSA_NATIVE_HOST_OPTS -march=${MLDSA_NATIVE_MARCH} )
+		set( MLDSA_NATIVE_HOST_DEFS MLD_CONFIG_USE_NATIVE_BACKEND_FIPS202 )
+	ELSE()
+		goal_opt( MLDSA_NATIVE_OPT opt -Os )
+		set( MLDSA_NATIVE_HOST_OPTS "" )
+		set( MLDSA_NATIVE_HOST_DEFS "" )
+	ENDIF()
 	IF ( "${MLDSA_NATIVE_REDUCE_RAM}" STREQUAL "1" )
 		set( MLDSA_NATIVE_GOAL_DEFS MLD_CONFIG_REDUCE_RAM )
 	ELSEIF ( "${MLDSA_NATIVE_REDUCE_RAM}" STREQUAL "0" )
@@ -99,13 +111,15 @@ IF ( ${MLDSA_LIB} STREQUAL "MLDSA_NATIVE" )
 	  PRIVATE
 		# single compilation unit
 		MLD_CONFIG_INTERNAL_API_QUALIFIER=static
-		# the RV32IM backend; C on the CPUs no backend matches
+		# the RV32IM backend, the x86-64 AVX2 one on the host; C on the CPUs no backend matches
 		MLD_CONFIG_USE_NATIVE_BACKEND_ARITH
+		${MLDSA_NATIVE_HOST_DEFS}
 	)
 	target_include_directories(mldsa-native PUBLIC ${MLDSA_NATIVE_DIR}/mldsa)
 	target_compile_options(mldsa-native PRIVATE
 		${cpu_PARAMS}
 		${compiler_OPTS}
+		${MLDSA_NATIVE_HOST_OPTS}
 		$<$<CONFIG:Debug>:-Og -g3 -ggdb>
 		$<$<NOT:$<CONFIG:Debug>>:${MLDSA_NATIVE_OPT}>
 	)

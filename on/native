@@ -1,0 +1,18 @@
+# The x86-64 (or any) host as a lean-bsp board: the linux-host BSP's target "native"
+# (../lean-bsp-linux-host, hardware-platforms/linux-host.py). The same program as on/linux, so that
+# ./testit and the footprint work as they do there; lean-bsp links the archive with its own glue instead.
+# the gcc lean-bsp-linux-host links with (CC unset): LTO objects link only with the GCC that wrote them
+set(CMAKE_C_COMPILER gcc)
+set(CMAKE_CXX_COMPILER g++)
+set(TARGET_DIR ${CMAKE_CURRENT_SOURCE_DIR}/target/native)
+include("${CMAKE_CURRENT_LIST_DIR}/../target/native.cmake")
+set(target_SRCS
+	${CMAKE_CURRENT_SOURCE_DIR}/target/linux/linux.c
+)
+set(CMAKE_SIZE size)
+set(CMAKE_AR_O_EXT o)
+add_definitions( -DHAS_DELAY_MS )
+add_definitions( -DCPU=native )
+set(target_include_sys_c_DIRS
+	${CMAKE_CURRENT_SOURCE_DIR}/target/linux
+)
