@@ -26,14 +26,17 @@ The build's output and the UART output are kept in --logs (build-<name>.log, lbm
 rv32y-cerise-<algo><pset>[-quick][-board]). --uart-log decodes and reports a log made elsewhere, for instance on the board
 (no lean-bsp package for Cerise: such runs are not a round).
 
-Environment: CERISE_LLVM (the Cerise toolchain, for the build); PYTHON, the python with the packages of Pipfile for
-lean_benchmark.py and format_results.py (default: this one).
+Environment: CERISE_LLVM, the Cerise toolchain for the build; without it, the toolchain of Cerise release
+CERISE_RELEASE, which fetch_cerise downloads into cerise_git_ignore/ and checks against cerise-<release>.sha256 (it
+needs PQS_GITLAB_PAT_ARTIFACTS, a GitLab access token with the read_api scope), unpacked there once. PYTHON, the python
+with the packages of Pipfile for lean_benchmark.py and format_results.py (default: this one).
 """
 import argparse
 import glob
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -41,6 +44,7 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TARGET = 'rv32y-cerise'
+CERISE_RELEASE = 'v0.0.5'       # the toolchain without CERISE_LLVM; cerise-<release>.sha256 pins its files
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87')}
 
@@ -162,6 +166,24 @@ def board_run(a, elf, log, decodes):
         ser.close()
 
 
+def release_toolchain():
+    """The toolchain of release CERISE_RELEASE: fetched and checked by fetch_cerise, unpacked once."""
+    d = os.path.join(ROOT, 'cerise_git_ignore', CERISE_RELEASE)
+    tc = os.path.join(d, 'cerise-toolchain')
+    if not os.path.exists(os.path.join(tc, 'VERSION')):
+        if run([os.path.join(ROOT, 'fetch_cerise'), CERISE_RELEASE, '--dir', d,
+                '--sums', os.path.join(ROOT, f'cerise-{CERISE_RELEASE}.sha256')], check=False).returncode:
+            sys.exit(f'no toolchain: set CERISE_LLVM, or fix what stopped fetch_cerise (above)')
+        tmp = os.path.join(d, 'unpacking')
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        os.makedirs(tmp)
+        run(['tar', '-xf', os.path.join(d, f'cerise-toolchain-{CERISE_RELEASE}-linux-x86_64.tar.xz'), '-C', tmp])
+        os.replace(os.path.join(tmp, 'cerise-toolchain'), tc)
+        os.rmdir(tmp)
+    return tc
+
+
 def cycles_arg(s):
     """--max-cycles: a number of cycles, or -1 for no limit"""
     n = int(s, 0)
@@ -213,7 +235,8 @@ def main():
         elf = os.path.join(ROOT, 'build', TARGET, a.algo, a.pset, ELF)
         if not a.no_build:
             if not os.environ.get('CERISE_LLVM'):
-                sys.exit('set CERISE_LLVM to the Cerise toolchain')
+                os.environ['CERISE_LLVM'] = release_toolchain()
+                print(f"CERISE_LLVM={os.environ['CERISE_LLVM']}: the toolchain of Cerise {CERISE_RELEASE}", flush=True)
             blog = os.path.join(os.path.abspath(a.logs), f'build-{name}.log')
             if os.path.exists(blog):
                 os.remove(blog)
