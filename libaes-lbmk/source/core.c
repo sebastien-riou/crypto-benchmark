@@ -177,7 +177,7 @@ void lean_benchmark(unsigned int ninfo, const char*info[], bool run_forever){
     all_info[ninfo+i] = sw_build_info[i];
   }
   uint32_t err_code=-1;
-  if(0 == (err_code = setjmp((long long int*)exception_ctx))){
+  if(0 == (err_code = setjmp(*exception_ctx))){
     aes_init();
     while(1){
       LBMK_announce_start(NELEM(all_info),all_info);
