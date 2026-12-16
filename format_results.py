@@ -60,12 +60,16 @@ def gen_latex_footprint_table(libs,*, lib_list=None, pset_list=None) -> str:
         for pset in sorted(libs[lib].keys()):
             if pset_list and pset not in pset_list:
                 continue
-            stack = f'{format_size_kib(libs[lib][pset]['stack']):>5}'
-            heap  = f'{format_size_kib(libs[lib][pset]['heap']):>5}'
-            rw    = f'{format_size_kib(libs[lib][pset]['rw']):>5}'
-            flash = f'{format_size_kib(libs[lib][pset]['flash']):>5}'
+            try:
+                stack = f'{format_size_kib(libs[lib][pset]['stack']):>5}'
+                heap  = f'{format_size_kib(libs[lib][pset]['heap']):>5}'
+                rw    = f'{format_size_kib(libs[lib][pset]['rw']):>5}'
+                flash = f'{format_size_kib(libs[lib][pset]['flash']):>5}'
+            except KeyError:  # as in gen_csv_footprint_table: e.g. linux-host has no size report
+                logging.warning(f'no size data for lib {lib}, pset {pset}')
+                continue
             out += r'\texttt{'+f'{lib:20}'+'} & '+str(pset)+f' & {stack} & {heap} & {rw} & {flash} \\\\\n'
-    
+
     out += r"""    \hline
     \end{tabular*}
     \end{table}
@@ -159,6 +163,8 @@ def gen_latex_perf_vs_msg_len_table(libs,*, lib_list=None, pset_list=None, op_li
             out += r'\texttt{'+f'{lib:20}'+'} & '+str(pset)+f' & sign 69 & {min_cycles} & {ave_cycles} & {max_cycles} \\\\\n'
             for op in ['sign 10K','sign 1M']:
                 if op_list and op not in op_list:
+                    continue
+                if op not in libs[lib][pset]:  # runs without the large test vectors (LARGE_TV=0)
                     continue
                 min_cycles    = f'{format_number_millions(libs[lib][pset][op]['min_cycles']):>5}'
                 ave = ave_cycles69 - min_cycles69 + libs[lib][pset][op]['min_cycles']
@@ -722,9 +728,9 @@ def main(args_target,args_algo,format,*,
 
     match format:
         case 'latex':
-            print(gen_latex_perf_table(libs,lib_list=args_lib, pset_list=args_pset, op_list=args_op),file=file)
-            print(gen_latex_perf_vs_msg_len_table(libs,lib_list=args_lib, pset_list=args_pset, op_list=args_op),file=file)
-            print(gen_latex_footprint_table(libs,lib_list=args_lib, pset_list=args_pset),file=file)
+            print(gen_latex_perf_table(libs,pset_list=args_pset, op_list=args_op),file=file)
+            print(gen_latex_perf_vs_msg_len_table(libs,pset_list=args_pset, op_list=args_op),file=file)
+            print(gen_latex_footprint_table(libs,pset_list=args_pset),file=file)
         case 'csv':
             match args_algo:
                 case 'mldsa':
