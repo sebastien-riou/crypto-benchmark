@@ -21,6 +21,11 @@ static inline void reg_write(uint32_t addr, uint32_t v){
 void init(int argc, const char*argv[]){
   (void)argc;
   (void)argv;
+#ifdef EL2_MFDC_SET
+  //-DEL2_MFDC_SET=<mask>: set these bits of mfdc (0x7f9), EL2's feature-disable register; bit 3 disables all
+  //branch prediction (design/dec/el2_dec_tlu_ctl.sv: dec_tlu_bpred_disable = mfdc[3])
+  __asm__ volatile("csrs 0x7f9, %0" : : "r"((uint32_t)(EL2_MFDC_SET)));
+#endif
 }
 void led1(bool on){
   (void)on;

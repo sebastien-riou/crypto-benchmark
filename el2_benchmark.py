@@ -9,7 +9,8 @@ reuses (as ibex_benchmark.py does):
 
 1. Builds the library for rv32-el2-arty (goals.py build), then the firmware, with RAW_COM=1, QUICK=1 for --quick and
    EL2_CLK_HZ, the clock of the bitstream (<dir>/top_arty_el2.version). For the footprint, the STUB firmware is built
-   first and build/rv32-el2-arty/sizes.txt lists the sizes (--no-footprint: neither).
+   first and build/rv32-el2-arty/sizes.txt lists the sizes (--no-footprint: neither). --mfdc-set 8 builds a firmware
+   that disables EL2's branch prediction at start-up (bit 3 of mfdc, the feature-disable CSR).
 2. Runs it on the Arty, the bitstream of veer-arty-bench's bench/build_arty.tcl already loaded (--program loads
    <dir>/top_arty_el2.bit first): OpenOCD (<el2>/bench/openocd-arty-a7-100-el2.cfg) halts the hart, loads the ELF
    into the ICCM and the DCCM through the debug module's abstract commands over the board's USB-JTAG and verifies
@@ -98,6 +99,8 @@ def main():
     ap.add_argument('--uart-log', help='decode and report this UART log: no build, no run')
     ap.add_argument('--no-build', action='store_true', help='run the firmware already built')
     ap.add_argument('--no-run', action='store_true', help='build only')
+    ap.add_argument('--mfdc-set', type=lambda v: int(v, 0),
+                    help="set these bits of EL2's mfdc (CSR 0x7f9) at start-up: 8 disables branch prediction")
     ap.add_argument('--no-footprint', action='store_true',
                     help='do not build the STUB firmware for the footprint, nor list the sizes')
     ap.add_argument('--format', default='csv', choices=('csv', 'latex', 'none'),
@@ -127,7 +130,8 @@ def main():
             cb.build([*python, 'link_ext.py'], blog, ROOT)
             for lib in (['STUB'] if a.lib != 'STUB' and not a.no_footprint else []) + [a.lib]:
                 cb.build(['./buildit', f'on/{TARGET}', a.algo, a.pset, lib, 'minSizeRel', f'GOAL={a.goal}',
-                          f'QUICK={int(a.quick)}', '-DRAW_COM=1', f'-DEL2_CLK_HZ={ver["clk_hz"]}'], blog, ROOT)
+                          f'QUICK={int(a.quick)}', '-DRAW_COM=1', f'-DEL2_CLK_HZ={ver["clk_hz"]}',
+                          *([f'-DEL2_MFDC_SET={a.mfdc_set:#x}'] if a.mfdc_set is not None else [])], blog, ROOT)
             if not a.no_footprint:
                 out = os.path.join(ROOT, 'build', TARGET)
                 elfs = sorted(os.path.basename(e) for e in glob.glob(os.path.join(out, 'crypto-benchmark-*.elf')))

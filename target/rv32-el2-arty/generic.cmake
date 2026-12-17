@@ -26,3 +26,7 @@ set(linker_OPTS
 if(DEFINED EL2_CLK_HZ)
 	add_definitions(-DEL2_CLK_HZ=${EL2_CLK_HZ}u)
 endif()
+# bits to set in mfdc at start-up (hal.c init): el2_benchmark.py --mfdc-set passes -DEL2_MFDC_SET=<mask>
+if(DEFINED EL2_MFDC_SET)
+	add_definitions(-DEL2_MFDC_SET=${EL2_MFDC_SET})
+endif()
