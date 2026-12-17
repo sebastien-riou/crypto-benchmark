@@ -43,6 +43,7 @@ class PqMicroLibCore:
             'rv32imcb',
             'rv32imc',
             'rv32-ibex-arty',
+            'rv32-el2-arty',
             # Cerise without CHERI: built with GCC and no LTO (its firmware is linked by LLVM's lld)
             'rv32-cerise-nocheri',
             'rv64imc'
