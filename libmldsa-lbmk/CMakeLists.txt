@@ -20,6 +20,10 @@ set(MLDSA_LIB PQCRYSTALS_LOWRAM)
 ENDIF()
 MESSAGE("MLDSA_LIB=" ${MLDSA_LIB})
 ADD_DEFINITIONS(-DMLDSA_LIB=${MLDSA_LIB})
+# the stack window of PQMicroLib's fast tier (impl_umldsa.h, 160 KiB by default), set by a target with less stack
+if(DEFINED UMLDSA_MAX_STACK_SIZE)
+ADD_DEFINITIONS(-DUMLDSA_MAX_STACK_SIZE=${UMLDSA_MAX_STACK_SIZE})
+endif()
 
 set( EXTRA_INCLUDES "" )
 

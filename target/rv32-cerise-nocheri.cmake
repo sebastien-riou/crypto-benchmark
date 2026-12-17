@@ -23,6 +23,9 @@ set(CERISE_LLVM "${CERISE_LLVM}" CACHE PATH "Cerise LLVM toolchain prefix")
 set(CERISE_CODE_SIZE 131072 CACHE STRING "Cerise code RAM size in bytes")
 set(CERISE_DATA_SIZE 262144 CACHE STRING "Cerise data RAM size in bytes")
 set(CERISE_STACK_SIZE 131072 CACHE STRING "Cerise stack size in bytes, a power of 2")
+# PQMicroLib's fast ML-DSA measures its stack in a 160 KiB window by default, which would paint below the stack (the
+# trap stack and its control block): 8 KiB less than the stack, as fable's glue on Cerise (120 KiB by default)
+math(EXPR UMLDSA_MAX_STACK_SIZE "${CERISE_STACK_SIZE} - 8192")
 # $CERISE_MARCH overrides the ISA, e.g. rv32imc_zilsd_zba_zbb_zbkb_zkne_zknd_zknh for a toolchain with Zilsd (v0.0.5);
 # with CERISE_RV32E only an RV32E one (the toolchain must have Zilsd: no ilp32e run time was built without it)
 if(CERISE_RV32E)

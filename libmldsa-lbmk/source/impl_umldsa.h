@@ -14,8 +14,12 @@
 #if UMLDSA_INDEX == UMLDSA_smallram
 #elif UMLDSA_INDEX == UMLDSA_balanced
 #elif UMLDSA_INDEX == UMLDSA_fast
-  // the fast tier keeps the expanded matrix A in RAM: up to ~115 KB of stack while signing ML-DSA-87
-  #define DSA_MAX_STACK_SIZE (160*1024)
+  // the fast tier keeps the expanded matrix A in RAM: up to ~115 KB of stack while signing ML-DSA-87. The window
+  // must lie within the stack: a target with less sets UMLDSA_MAX_STACK_SIZE (the Cerise targets)
+  #ifndef UMLDSA_MAX_STACK_SIZE
+  #define UMLDSA_MAX_STACK_SIZE (160*1024)
+  #endif
+  #define DSA_MAX_STACK_SIZE UMLDSA_MAX_STACK_SIZE
 #else
   #error "PQCLE ML-DSA supports GOAL smallram, balanced or fast only"
 #endif
