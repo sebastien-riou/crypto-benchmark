@@ -26,6 +26,12 @@ The build's output and the UART output are kept in --logs (build-<name>.log, lbm
 rv32y-cerise-<algo><pset>[-quick][-board]). --uart-log decodes and reports a log made elsewhere, for instance on the board
 (no lean-bsp package for Cerise: such runs are not a round).
 
+--no-cheri: the target rv32-cerise-nocheri, for the core built without CHERI (its model or bitstream). --no-cheri
+--rv32e: the target rv32e-cerise-nocheri, code for 16 registers on that same core; the firmware must then pass the
+cerise clone's tools/check_elf.py --no-cheri --rv32e (no instruction names x16-x31).
+--opts <k=v,...>: the library's options (GOALS.md, "Tuning a goal"), for its build (goals.py build) and the firmware's
+(GOAL_OPTS); the names of the logs then end in -<options>.
+
 Environment: CERISE_LLVM (the Cerise toolchain, for the build); PYTHON, the python with the packages of Pipfile for
 lean_benchmark.py and format_results.py (default: this one).
 """
@@ -43,7 +49,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # --no-cheri: the core built without CHERI (cerise_core parameter CHERI = 0), the target rv32-cerise-nocheri. Read
 # before the arguments are parsed: the defaults of the help name the target.
 NO_CHERI = '--no-cheri' in sys.argv[1:]
-TARGET = 'rv32-cerise-nocheri' if NO_CHERI else 'rv32y-cerise'
+RV32E = '--rv32e' in sys.argv[1:]
+TARGET = ('rv32e-cerise-nocheri' if RV32E else 'rv32-cerise-nocheri') if NO_CHERI else 'rv32y-cerise'
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87'), 'fndsa': ('512', '1024')}
 
@@ -181,6 +188,9 @@ def main():
     ap.add_argument('pset')
     ap.add_argument('--no-cheri', action='store_true',
                     help='the core built without CHERI: target rv32-cerise-nocheri, the model or bitstream with CHERI = 0')
+    ap.add_argument('--rv32e', action='store_true',
+                    help='with --no-cheri: code for 16 registers, target rv32e-cerise-nocheri (the same core)')
+    ap.add_argument('--opts', default='', help="the library's options, <k=v>[,<k=v>...] (goals.py build, GOAL_OPTS)")
     ap.add_argument('--lib', default='FABLE', help='CRYPTO_LIB (default FABLE)')
     ap.add_argument('--goal', default='fast', help='the goal (default fast)')
     ap.add_argument('--quick', action='store_true',
@@ -208,11 +218,17 @@ def main():
     ap.add_argument('--format', default='csv', choices=('csv', 'latex', 'none'),
                     help="format_results.py's output (default csv; none: no table)")
     a = ap.parse_args()
+    if a.rv32e and not a.no_cheri:
+        ap.error('--rv32e needs --no-cheri (there is no 16-register capability ABI)')
+    if a.opts and not re.fullmatch(r'[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*(,[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*)*',
+                                   a.opts):
+        ap.error(f'--opts {a.opts} is not <key>=<value>[,<key>=<value>...]')
     if a.pset not in PSETS[a.algo]:
         ap.error(f'{a.algo} has the parameter sets {", ".join(PSETS[a.algo])}')
     python = shlex.split(os.environ.get('PYTHON', '')) or [sys.executable]
     os.makedirs(a.logs, exist_ok=True)
-    name = f'{TARGET}-{a.algo}{a.pset}{"-quick" if a.quick else ""}{"-board" if a.board else ""}'
+    opts_tag = '-' + re.sub(r'[^A-Za-z0-9_.+-]+', '_', a.opts) if a.opts else ''
+    name = f'{TARGET}-{a.algo}{a.pset}{opts_tag}{"-quick" if a.quick else ""}{"-board" if a.board else ""}'
     log = os.path.abspath(a.uart_log) if a.uart_log else os.path.join(os.path.abspath(a.logs), f'lbmk-uart-{name}.log')
 
     if not a.uart_log:
@@ -224,11 +240,13 @@ def main():
             if os.path.exists(blog):
                 os.remove(blog)
             if a.lib != 'STUB':
-                build([*python, 'goals.py', 'build', a.lib, TARGET, a.algo, a.pset, a.goal], blog, ROOT)
+                build([*python, 'goals.py', 'build', a.lib, TARGET, a.algo, a.pset, a.goal, *([a.opts] if a.opts else [])],
+                      blog, ROOT)
             build([*python, 'link_ext.py'], blog, ROOT)
             # the STUB first: both builds write the firmware of this algorithm and parameter set
             for lib in (['STUB'] if a.lib != 'STUB' and not a.no_footprint else []) + [a.lib]:
                 build(['./buildit', f'on/{TARGET}', a.algo, a.pset, lib, 'minSizeRel', f'GOAL={a.goal}',
+                       *([f'GOAL_OPTS={a.opts}'] if a.opts and lib != 'STUB' else []),
                        f'QUICK={int(a.quick)}', '-DRAW_COM=1'], blog, ROOT)
             if not a.no_footprint:
                 # report-footprint's list, with the toolchain's llvm-size (the same figures as GNU size)
@@ -238,6 +256,10 @@ def main():
                     run([os.path.join(os.environ['CERISE_LLVM'], 'bin', 'llvm-size'), *elfs], cwd=out, stdout=f)
         if not os.path.exists(elf):
             sys.exit(f'{elf} is missing: build it first')
+        if RV32E:
+            # 16 registers: the whole firmware (library, harness, run time) names x0-x15 only
+            run([sys.executable, os.path.join(a.cerise, 'tools', 'check_elf.py'), elf, '--no-cheri', '--rv32e',
+                 '--code-size', a.code_size, '--data-size', a.data_size])
     if a.board and not a.uart_log:
         lbmk = [*python, os.path.join(ROOT, '..', 'lean-benchmark', 'lean_benchmark.py'), '--uart-log', log]
         err = board_run(a, elf, log, lambda: subprocess.run(lbmk + ['--write-pickle', '0', '--details', '0'],
