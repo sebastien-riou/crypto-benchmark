@@ -46,6 +46,8 @@ class PqMicroLibCore:
             'rv32-el2-arty',
             # Cerise without CHERI: built with GCC and no LTO (its firmware is linked by LLVM's lld)
             'rv32-cerise-nocheri',
+            # the same with code for 16 registers (ilp32e): the presets rv32e-cerise-nocheri-*, Cerise LLVM only
+            'rv32e-cerise-nocheri',
             'rv64imc'
             ]
 
