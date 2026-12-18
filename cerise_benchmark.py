@@ -26,9 +26,9 @@ The build's output and the UART output are kept in --logs (build-<name>.log, lbm
 rv32y-cerise-<algo><pset>[-quick][-board]). --uart-log decodes and reports a log made elsewhere, for instance on the board
 (no lean-bsp package for Cerise: such runs are not a round).
 
---no-cheri: the target rv32-cerise-nocheri, for the core built without CHERI (its model or bitstream). --no-cheri
---rv32e: the target rv32e-cerise-nocheri, code for 16 registers on that same core; the firmware must then pass the
-cerise clone's tools/check_elf.py --no-cheri --rv32e (no instruction names x16-x31).
+--no-cheri: the target rv32-cerise-nocheri, for the core built without CHERI (its model or bitstream). --rv32e: code
+for 16 registers on the same core, the target rv32e-cerise (CHERI, il32pc64e), or with --no-cheri rv32e-cerise-nocheri
+(ilp32e); the firmware must then pass the cerise clone's tools/check_elf.py --rv32e (no instruction names x16-x31).
 --opts <k=v,...>: the library's options (GOALS.md, "Tuning a goal"), for its build (goals.py build) and the firmware's
 (GOAL_OPTS); the names of the logs then end in -<options>.
 
@@ -50,7 +50,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # before the arguments are parsed: the defaults of the help name the target.
 NO_CHERI = '--no-cheri' in sys.argv[1:]
 RV32E = '--rv32e' in sys.argv[1:]
-TARGET = ('rv32e-cerise-nocheri' if RV32E else 'rv32-cerise-nocheri') if NO_CHERI else 'rv32y-cerise'
+TARGET = ('rv32e-cerise-nocheri' if RV32E else 'rv32-cerise-nocheri') if NO_CHERI else \
+    ('rv32e-cerise' if RV32E else 'rv32y-cerise')
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87'), 'fndsa': ('512', '1024')}
 
@@ -189,7 +190,7 @@ def main():
     ap.add_argument('--no-cheri', action='store_true',
                     help='the core built without CHERI: target rv32-cerise-nocheri, the model or bitstream with CHERI = 0')
     ap.add_argument('--rv32e', action='store_true',
-                    help='with --no-cheri: code for 16 registers, target rv32e-cerise-nocheri (the same core)')
+                    help='code for 16 registers, target rv32e-cerise (with --no-cheri: rv32e-cerise-nocheri)')
     ap.add_argument('--opts', default='', help="the library's options, <k=v>[,<k=v>...] (goals.py build, GOAL_OPTS)")
     ap.add_argument('--lib', default='FABLE', help='CRYPTO_LIB (default FABLE)')
     ap.add_argument('--goal', default='fast', help='the goal (default fast)')
@@ -218,8 +219,6 @@ def main():
     ap.add_argument('--format', default='csv', choices=('csv', 'latex', 'none'),
                     help="format_results.py's output (default csv; none: no table)")
     a = ap.parse_args()
-    if a.rv32e and not a.no_cheri:
-        ap.error('--rv32e needs --no-cheri (there is no 16-register capability ABI)')
     if a.opts and not re.fullmatch(r'[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*(,[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*)*',
                                    a.opts):
         ap.error(f'--opts {a.opts} is not <key>=<value>[,<key>=<value>...]')
@@ -258,8 +257,8 @@ def main():
             sys.exit(f'{elf} is missing: build it first')
         if RV32E:
             # 16 registers: the whole firmware (library, harness, run time) names x0-x15 only
-            run([sys.executable, os.path.join(a.cerise, 'tools', 'check_elf.py'), elf, '--no-cheri', '--rv32e',
-                 '--code-size', a.code_size, '--data-size', a.data_size])
+            run([sys.executable, os.path.join(a.cerise, 'tools', 'check_elf.py'), elf, *(['--no-cheri'] if NO_CHERI else []),
+                 '--rv32e', '--code-size', a.code_size, '--data-size', a.data_size])
     if a.board and not a.uart_log:
         lbmk = [*python, os.path.join(ROOT, '..', 'lean-benchmark', 'lean_benchmark.py'), '--uart-log', log]
         err = board_run(a, elf, log, lambda: subprocess.run(lbmk + ['--write-pickle', '0', '--details', '0'],

@@ -1,0 +1,2 @@
+add_definitions( -DCPU=rv32e-cerise )
+include("${CMAKE_CURRENT_LIST_DIR}/../target/rv32e-cerise/generic.cmake")
