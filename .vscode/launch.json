@@ -120,7 +120,7 @@
             "type": "gdbtarget",
             "request": "attach",
             "cwd": "${workspaceFolder}/",
-            "program": "${command:embedded-debug.getApplicationFile}",
+            "program": "${command:nuvoton-debug.getApplicationFile}",
             "gdb": "arm-none-eabi-gdb",
             "preLaunchTask": "LaunchpyOCDServer",
             "initCommands": [
@@ -140,7 +140,7 @@
                 "frequency": 1000000
             },
             "cmsis": {
-                "cbuildRunFile": "${command:cmsis-csolution.getCbuildRunFile}",
+                "cbuildRunFile": "${command:nuvoton-debug.getCbuildRunFile}",
                 "updateConfiguration": "auto"
             }
         },
@@ -149,7 +149,7 @@
             "type": "gdbtarget",
             "request": "attach",
             "cwd": "${workspaceFolder}/",
-            "program": "${command:embedded-debug.getApplicationFile}",
+            "program": "${command:nuvoton-debug.getApplicationFile}",
             "gdb": "arm-none-eabi-gdb",
             "preLaunchTask": "LaunchpyOCDServer",
             "initCommands": [

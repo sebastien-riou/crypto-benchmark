@@ -141,8 +141,8 @@
       "type": "shell",
       "command": "${command:nuvoton-debug.getPyOCDServerPath}",
       "args": [
-        "${command:cmsis-csolution.getDeviceName}",
-        "${command:cmsis-csolution.getCbuildRunFile}",
+        "${command:nuvoton-debug.getDeviceName}",
+        "${command:nuvoton-debug.getCbuildRunFile}",
         "${command:nuvoton-debug.getPyOCDServerOptions}"
       ],
       "isBackground": true,
@@ -175,10 +175,10 @@
       "args": [
         "download",
         "--chip",
-        "${command:cmsis-csolution.getDeviceName}",
+        "${command:nuvoton-debug.getDeviceName}",
         "--chip-description-path",
         "${command:nuvoton-debug.getChipDescriptionPath}",
-        "${command:embedded-debug.getApplicationFile}"
+        "${command:nuvoton-debug.getApplicationFile}"
       ],
       "problemMatcher": [],
       "presentation": {
