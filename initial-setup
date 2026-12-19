@@ -293,17 +293,20 @@ def process_hardware_platform(entry, protocol, version_mode, host_url_templates,
             logging.info("ensuring crypto-benchmark lib for %s", target_label)
             if not dry_run:
                 subprocess.run(["python3", "link_ext.py"], cwd=SCRIPT_DIR, check=True)
-                # the firmware needs a library archive: dilithium-lowram's (OPEN_SOURCE) where it is built for the
-                # target, else the stub. dilithium-lowram is not maintained, so not built for every target
-                # (rv64imac, rv64gc), and a --addons setup does not clone it
+                # the firmware needs a library archive, for an algorithm the board can hold (the manifest's
+                # setup_firmware, by default ML-DSA-44), with the board's build parameters as benchmark.py passes
+                # them. For ML-DSA: dilithium-lowram's (OPEN_SOURCE) where it is built for the target, else the stub.
+                # dilithium-lowram is not maintained, so not built for every target (rv64imac, rv64gc), and a
+                # --addons setup does not clone it
+                algo, pset, goal = entry.get("setup_firmware", ("mldsa", "44", "smallram"))
                 lowram = os.path.join(SCRIPT_DIR, "target", swt, "pqcrystals-mldsa-lowram",
-                                      "libpqcrystals-mldsa-44-lowram.a")
-                lib = "OPEN_SOURCE" if os.path.exists(lowram) else "STUB"
+                                      f"libpqcrystals-mldsa-{pset}-lowram.a")
+                lib = "OPEN_SOURCE" if algo == "mldsa" and os.path.exists(lowram) else "STUB"
                 if lib == "STUB":
-                    logging.info("%s: no dilithium-lowram build for %s, the firmware is built with the stub library",
-                                 target_label, swt)
-                subprocess.run(["./buildit", f"on/{swt}", "mldsa", "44", lib, "minSizeRel", "GOAL=smallram"],
-                                cwd=SCRIPT_DIR, check=True)
+                    logging.info("%s: the firmware is built with the stub library (%s %s)", target_label, algo, pset)
+                subprocess.run(["./buildit", f"on/{swt}", algo, pset, lib, "minSizeRel", f"GOAL={goal}",
+                                *getattr(helper, "build_params", [])],
+                               cwd=SCRIPT_DIR, check=True)
 
             build = helper.build_cmd(swt)
             cwd = dest

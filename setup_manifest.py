@@ -97,7 +97,8 @@ ADDONS = {
         },
     ],
     # the boards: lean-bsp BSPs, cloned next to this repository where lean-bsp looks for them. initial-setup sets up
-    # LEAN_BSP before the first of them, then builds a firmware per target with hardware-platforms/<helper_module>.py.
+    # LEAN_BSP before the first of them, then builds a firmware per target with hardware-platforms/<helper_module>.py:
+    # ML-DSA-44, or the setup_firmware an entry names.
     # Pinned by commit: lean-bsp's repositories have no tags.
     "hardware-platforms": [
         {
@@ -147,6 +148,8 @@ ADDONS = {
             "commit": "34436fc6492f669dd4be8a5eba83104747000e077ace792ef1ff16f8ac1e84d7",  # SHA-256 object format
             "helper_module": "nucleo-l011",
             "setup": None,
+            # the setup firmware (initial-setup): 2 KiB of RAM hold AES only. (algorithm, parameter set, goal)
+            "setup_firmware": ("aes", "128", "smallcode"),
         },
         {
             # this machine as a board: the benchmark runs as a Linux process (x86-64, core cycles). The commit is on
