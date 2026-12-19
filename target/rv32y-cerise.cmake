@@ -23,7 +23,12 @@ include("${CERISE_LLVM}/cerise-toolchain.cmake")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--defsym=__stack_size=${CERISE_STACK_SIZE} ${CMAKE_EXE_LINKER_FLAGS_INIT}")
 # crypto-benchmark enables C++ too (cmake/generic_binary.cmake); nothing is written in it
 set(CMAKE_CXX_COMPILER "${CERISE_LLVM}/bin/clang++")
-set(CMAKE_CXX_COMPILER_TARGET riscv32-unknown-elf)
+# the toolchain file's triple (riscv64 for CERISE_RV64, cerise branch rv64-compiler), riscv32 before it had one
+if(_cerise_triple)
+  set(CMAKE_CXX_COMPILER_TARGET ${_cerise_triple})
+else()
+  set(CMAKE_CXX_COMPILER_TARGET riscv32-unknown-elf)
+endif()
 set(CMAKE_CXX_FLAGS_INIT "${_cerise_flags}")
 # the extension of the objects in archives, as the GCC toolchain files have it (the libraries' CMakeLists.txt
 # combine archives by it)

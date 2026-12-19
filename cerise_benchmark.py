@@ -29,6 +29,10 @@ rv32y-cerise-<algo><pset>[-quick][-board]). --uart-log decodes and reports a log
 --no-cheri: the target rv32-cerise-nocheri, for the core built without CHERI (its model or bitstream). --rv32e: code
 for 16 registers on the same core, the target rv32e-cerise (CHERI, il32pc64e), or with --no-cheri rv32e-cerise-nocheri
 (ilp32e); the firmware must then pass the cerise clone's tools/check_elf.py --rv32e (no instruction names x16-x31).
+--rv64: the target rv64y-cerise, for the core with 64-bit integers and RV32Y capabilities (cerise_core RV64 = 1; the
+cerise clone's branch rv64-compiler): its model (<cerise>/build/sim_rv64_mem<code>k_<data>k: make -C <cerise>/sim mem
+... MEM_RV64=1) or its bitstream (make arty ARTY_RV64=1 ...), whose misa has MXL 2; the firmware must pass check_elf.py
+--rv64.
 --opts <k=v,...>: the library's options (GOALS.md, "Tuning a goal"), for its build (goals.py build) and the firmware's
 (GOAL_OPTS); the names of the logs then end in -<options>.
 
@@ -50,8 +54,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # before the arguments are parsed: the defaults of the help name the target.
 NO_CHERI = '--no-cheri' in sys.argv[1:]
 RV32E = '--rv32e' in sys.argv[1:]
+RV64 = '--rv64' in sys.argv[1:]
 TARGET = ('rv32e-cerise-nocheri' if RV32E else 'rv32-cerise-nocheri') if NO_CHERI else \
-    ('rv32e-cerise' if RV32E else 'rv32y-cerise')
+    ('rv32e-cerise' if RV32E else 'rv64y-cerise' if RV64 else 'rv32y-cerise')
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87'), 'fndsa': ('512', '1024')}
 
@@ -149,6 +154,9 @@ def board_run(a, elf, log, decodes):
         if rc != 0 or 'verified' not in out or not th.is_alive():
             return f'OpenOCD could not load {elf} (bitstream loaded? make arty-program):\n{out[-800:]}'
         m = re.search(r'misa=0x([0-9a-fA-F]+)', out)
+        if m and (int(m.group(1), 16) >> 62 == 2) != RV64:
+            return (f'the bitstream on the board is the core with {32 if RV64 else 64}-bit integers '
+                    f'(misa 0x{m.group(1)}){": drop --rv64" if not RV64 else ": load that of ARTY_RV64=1"}')
         if m and bool(int(m.group(1), 16) & (1 << 24)) == NO_CHERI:
             return (f'the bitstream on the board is the core {"with" if NO_CHERI else "without"} CHERI '
                     f'(misa 0x{m.group(1)}){": drop --no-cheri" if NO_CHERI else ": give --no-cheri"}')
@@ -191,6 +199,8 @@ def main():
                     help='the core built without CHERI: target rv32-cerise-nocheri, the model or bitstream with CHERI = 0')
     ap.add_argument('--rv32e', action='store_true',
                     help='code for 16 registers, target rv32e-cerise (with --no-cheri: rv32e-cerise-nocheri)')
+    ap.add_argument('--rv64', action='store_true',
+                    help='the core with 64-bit integers (RV64-32Y), target rv64y-cerise')
     ap.add_argument('--opts', default='', help="the library's options, <k=v>[,<k=v>...] (goals.py build, GOAL_OPTS)")
     ap.add_argument('--lib', default='FABLE', help='CRYPTO_LIB (default FABLE)')
     ap.add_argument('--goal', default='fast', help='the goal (default fast)')
@@ -222,6 +232,8 @@ def main():
     if a.opts and not re.fullmatch(r'[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*(,[a-z][a-z0-9_]*=[A-Za-z0-9_.+=:/@-]*)*',
                                    a.opts):
         ap.error(f'--opts {a.opts} is not <key>=<value>[,<key>=<value>...]')
+    if a.rv64 and (a.no_cheri or a.rv32e):
+        ap.error('--rv64 goes with neither --no-cheri nor --rv32e')
     if a.pset not in PSETS[a.algo]:
         ap.error(f'{a.algo} has the parameter sets {", ".join(PSETS[a.algo])}')
     python = shlex.split(os.environ.get('PYTHON', '')) or [sys.executable]
@@ -255,6 +267,9 @@ def main():
                     run([os.path.join(os.environ['CERISE_LLVM'], 'bin', 'llvm-size'), *elfs], cwd=out, stdout=f)
         if not os.path.exists(elf):
             sys.exit(f'{elf} is missing: build it first')
+        if RV64:
+            run([sys.executable, os.path.join(a.cerise, 'tools', 'check_elf.py'), elf, '--rv64',
+                 '--code-size', a.code_size, '--data-size', a.data_size])
         if RV32E:
             # 16 registers: the whole firmware (library, harness, run time) names x0-x15 only
             run([sys.executable, os.path.join(a.cerise, 'tools', 'check_elf.py'), elf, *(['--no-cheri'] if NO_CHERI else []),
@@ -269,14 +284,15 @@ def main():
     elif not a.uart_log:
         code_kb = a.code_size.rstrip('Kk')
         data_kb = a.data_size.rstrip('Kk')
-        model = a.model or os.path.join(a.cerise, 'build', f'sim{"_nocheri" if NO_CHERI else ""}_mem{code_kb}k_{data_kb}k',
+        model = a.model or os.path.join(a.cerise, 'build', f'sim{"_nocheri" if NO_CHERI else ""}{"_rv64" if RV64 else ""}'
+                                        f'_mem{code_kb}k_{data_kb}k',
                                         'Vtb_top')
         if not os.path.exists(model):
             sys.exit(f'{model} is missing: make -C {a.cerise}/sim mem CODE_KB={code_kb} DATA_KB={data_kb}'
-                     f'{" MEM_CHERI=0" if NO_CHERI else ""}')
+                     f'{" MEM_CHERI=0" if NO_CHERI else ""}{" MEM_RV64=1" if RV64 else ""}')
         sim = [*python, os.path.join(a.cerise, 'tools', 'cerise_sim.py'), elf, '--model', model,
                '--code-size', a.code_size, '--data-size', a.data_size, '--max-cycles', a.max_cycles,
-               *(['--no-cheri'] if NO_CHERI else [])]
+               *(['--no-cheri'] if NO_CHERI else []), *(['--rv64'] if RV64 else [])]
         start = time.time()
         with open(log, 'wb') as f:
             try:

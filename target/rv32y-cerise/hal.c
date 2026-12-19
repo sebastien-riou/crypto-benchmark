@@ -32,8 +32,14 @@ void delay_ms(unsigned int ms){
   (void)ms;
 }
 
-//cycle and cycleh: read the high word again until it has not changed
+//cycle and cycleh: read the high word again until it has not changed. On the core with 64-bit integers
+//(rv64y-cerise) cycle is the whole counter, and there is no cycleh
 uint64_t LBMK_get_cpu_timestamp(void){
+#if __riscv_xlen == 64
+  uint64_t c;
+  __asm__ volatile("csrr %0, cycle" : "=r"(c));
+  return c;
+#else
   uint32_t hi, lo, hi2;
   do{
     __asm__ volatile("csrr %0, cycleh" : "=r"(hi));
@@ -41,6 +47,7 @@ uint64_t LBMK_get_cpu_timestamp(void){
     __asm__ volatile("csrr %0, cycleh" : "=r"(hi2));
   }while(hi != hi2);
   return ((uint64_t)hi << 32) | lo;
+#endif
 }
 unsigned int LBMK_cpu_timestamp_bits(void){
   return 64;
