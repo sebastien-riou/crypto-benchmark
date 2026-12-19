@@ -139,6 +139,11 @@ ENDIF()
 MESSAGE("LARGE_TV=" ${LARGE_TV})
 ADD_DEFINITIONS(-DLARGE_TV=${LARGE_TV})
 
+# trials per test case and operation: 5 unless given (the host, hardware-platforms/linux-host.py, takes more)
+if(DEFINED NTRIALS)
+ADD_DEFINITIONS(-DNTRIALS=${NTRIALS})
+ENDIF()
+
 # ML-KEM: 1 compiles in the sanity check test vectors (libmlkem-lbmk/gen-tv.py) instead of those of BTVG-MLKEM
 if(NOT DEFINED SANITY_TV)
 set(SANITY_TV 0)

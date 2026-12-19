@@ -8,6 +8,7 @@ import humanfriendly
 import glob
 import pickle
 import copy
+import statistics
 import math
 import ast
 import functools
@@ -234,6 +235,31 @@ def gen_csv_perf_table_mldsa(libs,*, lib_list=None, pset_list=None, op_list=None
 
     out += '(a): Match long term average for sign.\n'
     out += '(b): Probability of occurrence is 2^-36 for sign.\n'
+    return out
+
+def gen_csv_perf_distribution(libs, algo, *, op_list=None) -> str:
+    """The host's quartiles (format_results main, args_target native): over every trial of the test cases the average
+    comes from, which resist interrupts and clock changes better than the minimum, the average and the maximum."""
+    out = f'Performance distribution over the trials: first quartile, median, third quartile (in {PERF_UNIT}).\n'
+    out += 'Implementation,Level,Operation,Q1,Median,Q3\n'
+    ops = {'mldsa': MLDSA_TABLE_OPS, 'mlkem': ['key-exp','encaps','decaps','decaps-reject']}.get(algo)
+    for lib in sorted(libs.keys()):
+        for pset in sorted(libs[lib].keys()):
+            entry = libs[lib][pset]
+            for op in ops or sorted(k for k,v in entry.items() if isinstance(v, dict) and 'q1' in v):
+                if op_list and op not in op_list:
+                    continue
+                if op not in entry or 'q1' not in entry[op]:
+                    continue
+                q = [f'{format_number_millions(entry[op][k]):>5}' for k in ('q1','median','q3')]
+                out += f'{lib:20}'+' , '+str(pset)+f' , {op} , {q[0]} , {q[1]} , {q[2]}\n'
+    match algo:
+        case 'mldsa':
+            out += 'Over all the trials of all the messages of the set (sign: the long-term average weighting of BTVG-MLDSA).\n'
+        case 'mlkem':
+            out += 'Over all the trials of the average set of BTVG-MLKEM (the keys of the long-term mean).\n'
+        case _:
+            out += 'Over all the trials of all the test cases.\n'
     return out
 
 def gen_csv_perf_table_mlkem(libs,*, lib_list=None, pset_list=None, op_list=None, tv_names=None) -> str:
@@ -605,7 +631,7 @@ def main(args_target,args_algo,format,*,
                     if case_index >= len(tv_record['cases']):
                         raise RuntimeError(f'{p}: test case {case_index} is not in {tv_record["name"]}')
                     role = tv_record['cases'][case_index]['role']
-                consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role,
+                consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role,'trials':cycles,
                                                   'corrected':corrected,'ambiguous':ambiguous})
             # stack and heap of the parameter set: the most any operation uses. The heap figure of an operation is
             # the most it had allocated at one time (common/lbmk_heap.c), so they do not add up.
@@ -625,10 +651,16 @@ def main(args_target,args_algo,format,*,
                     min_cycles = min([v['min_cycles'] for v in by_role['best' if by_role['best'] else 'average']])
                     max_cycles = max([v['max_cycles'] for v in by_role['worst' if by_role['worst'] else 'average']])
                     ave_cycles = math.ceil(sum([v['ave_cycles'] for v in by_role['average']])/len(by_role['average']))
+                    quartile_trials = [t for v in by_role['average'] for t in v['trials']]
                 else:
                     min_cycles = min([v['min_cycles'] for v in val])
                     max_cycles = max([v['max_cycles'] for v in val])
                     ave_cycles = math.ceil(sum([v['ave_cycles'] for v in val])/len(val))
+                    quartile_trials = [t for v in val for t in v['trials']]
+                # the host's distribution table (gen_csv_perf_distribution): quartiles over every trial of the test
+                # cases the average comes from
+                q1, median, q3 = (statistics.quantiles(quartile_trials, n=4, method='inclusive')
+                                  if len(quartile_trials) > 1 else quartile_trials * 3)
                 max_stack = max([v['max_stack'] for v in val])
                 max_heap = max([v['max_heap'] for v in val])
                 try:
@@ -674,6 +706,7 @@ def main(args_target,args_algo,format,*,
                                 'min_cycles':min_cycles,
                                 'max_cycles':max_cycles,
                                 'ave_cycles':ave_cycles,
+                                'q1':q1, 'median':median, 'q3':q3,
                                 }
                 except KeyError:
                     pass 
@@ -801,7 +834,7 @@ def main(args_target,args_algo,format,*,
                 mhz = host_mhz[(full_name,pset)]
                 for v in host_us[full_name][pset].values():
                     if isinstance(v, dict) and 'ave_cycles' in v:
-                        for k in ('min_cycles','ave_cycles','max_cycles'):
+                        for k in ('min_cycles','ave_cycles','max_cycles','q1','median','q3'):
                             v[k] = round(v[k] * 1000 / mhz) # nanoseconds
 
     def perf_tables(libs, notes):
@@ -817,6 +850,8 @@ def main(args_target,args_algo,format,*,
                         print(gen_csv_perf_table_mlkem(libs, op_list=args_op, tv_names=tv_names) + notes,file=file)
                     case _:
                         print(gen_csv_perf_table(libs, op_list=args_op) + notes,file=file)
+                if args_target == 'native':
+                    print(gen_csv_perf_distribution(libs, args_algo, op_list=args_op),file=file)
 
     perf_tables(libs, notes)
     if host_us is not None and args_algo in ('mldsa', 'mlkem'):

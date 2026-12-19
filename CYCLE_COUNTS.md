@@ -12,7 +12,8 @@ lean-benchmark times each call of an operation (`LBMK_timeit`):
 3. from that difference it subtracts the same measure of an empty function, so the figure leaves out the call and the
    two readings.
 
-Each operation runs 5 times on each test case; the tables give the minimum, the average and the maximum. On the
+Each operation runs 5 times on each test case (50 on `linux-host`: build parameter `NTRIALS`, see
+[The host](#the-host)); the tables give the minimum, the average and the maximum. On the
 lean-bsp boards, interrupts are masked while the benchmark runs, so no handler runs inside a timed call.
 
 A duration is computed modulo 2^bits, where bits is the width of the counter (`LBMK_cpu_timestamp_bits()`, 32 unless
@@ -59,6 +60,12 @@ says which one it took:
    during the run, and the tables say so in a note.
 3. **`ns`:** where neither is available (no invariant TSC, or not x86): nanoseconds of `CLOCK_MONOTONIC`, as before
    core cycles. The tables of such runs are in microseconds only.
+
+Each operation runs 50 times on each test case, not 5: a host's caches, branch predictors and clock make a small
+sample noisy. `NTRIALS=<n>` in the environment of `benchmark.py` sets another number. The host's reports add a
+table of quartiles (first quartile, median, third quartile) over all the trials of the test cases the average comes
+from: for ML-DSA, all the messages of the set; for ML-KEM, the average set. They resist interrupts and clock changes
+better than the minimum, the average and the maximum.
 
 `LEAN_BSP_CYCLES` (`rdpmc`, `tsc` or `ns`) forces one of them. With core cycles, the tables are in thousands of
 cycles. They are followed by the same tables in microseconds, at the core clock the board package measured when the

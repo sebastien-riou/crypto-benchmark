@@ -16,6 +16,11 @@ static const char lbmk_lib_rev[LBMK_LIB_REV_SIZE] = LIB_REV_STR;
     "lib_rev", lbmk_lib_rev
 #define LBMK_STR_(s) #s
 #define LBMK_STR(s) LBMK_STR_(s)
+//trials of each operation on each test case: 5, or the build parameter NTRIALS (CMakeLists.txt): more on the host,
+//whose caches, branch predictors and clock make a small sample noisy (hardware-platforms/linux-host.py)
+#ifndef NTRIALS
+#define NTRIALS 5
+#endif
 void com_tx(const void *const buf, unsigned int size);
 void LBMK_com_tx(const void*data, unsigned int size){
   com_tx(data,size);
