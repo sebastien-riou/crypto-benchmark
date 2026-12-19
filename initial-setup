@@ -172,8 +172,11 @@ def clone_commit(name, entry, dest, url, dry_run):
     # `git clone --branch` takes a tag or a branch, not a commit: fetch the pinned commit alone instead
     # (GitHub and GitLab serve any commit reachable from a branch or tag)
     commit = entry["commit"]
+    # the clone needs the repository's object format, which the commit's length gives: a SHA-1 repository cannot
+    # fetch a 64-digit SHA-256 commit (git takes it for a ref name: "couldn't find remote ref")
+    object_format = "sha256" if len(commit) == 64 else "sha1"
     cmds = [
-        ["git", "init", "--quiet", dest],
+        ["git", "init", "--quiet", f"--object-format={object_format}", dest],
         ["git", "-C", dest, "remote", "add", "origin", url],
         ["git", "-C", dest, "fetch", "--depth=1", "origin", commit],
         ["git", "-C", dest, "checkout", "--quiet", "--detach", "FETCH_HEAD"],
@@ -290,7 +293,16 @@ def process_hardware_platform(entry, protocol, version_mode, host_url_templates,
             logging.info("ensuring crypto-benchmark lib for %s", target_label)
             if not dry_run:
                 subprocess.run(["python3", "link_ext.py"], cwd=SCRIPT_DIR, check=True)
-                subprocess.run(["./buildit", f"on/{swt}", "mldsa", "44", "OPEN_SOURCE", "minSizeRel", "GOAL=smallram"],
+                # the firmware needs a library archive: dilithium-lowram's (OPEN_SOURCE) where it is built for the
+                # target, else the stub. dilithium-lowram is not maintained, so not built for every target
+                # (rv64imac, rv64gc), and a --addons setup does not clone it
+                lowram = os.path.join(SCRIPT_DIR, "target", swt, "pqcrystals-mldsa-lowram",
+                                      "libpqcrystals-mldsa-44-lowram.a")
+                lib = "OPEN_SOURCE" if os.path.exists(lowram) else "STUB"
+                if lib == "STUB":
+                    logging.info("%s: no dilithium-lowram build for %s, the firmware is built with the stub library",
+                                 target_label, swt)
+                subprocess.run(["./buildit", f"on/{swt}", "mldsa", "44", lib, "minSizeRel", "GOAL=smallram"],
                                 cwd=SCRIPT_DIR, check=True)
 
             build = helper.build_cmd(swt)
