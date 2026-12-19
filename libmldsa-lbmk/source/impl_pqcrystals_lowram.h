@@ -17,6 +17,16 @@ typedef int (*pqcrystals_lowram_verify_t)(const uint8_t *sig, size_t siglen,
                                      const uint8_t *ctx, size_t ctxlen,
                                      const uint8_t *pk);
 
+//the benchmark derives keys from seeds and signs deterministically, so randombytes() is never called: only the
+//randomized keypair and signing functions of sign.c refer to it. A board's link drops them (--gc-sections), a host
+//process's link does not (linux-host): this definition resolves the reference, and fails if ever called. Weak: the
+//old linux target (target/linux/linux.c) has its own
+__attribute__((weak)) void randombytes(uint8_t *out, size_t outlen){
+  (void)out;
+  (void)outlen;
+  throw_exception(ERROR_NOT_IMPLEMENTED);
+}
+
 static uint8_t impl_private_key[DSA_PRIVATE_KEY_SIZE]={0};
 static uint8_t impl_public_key[DSA_PUBLIC_KEY_SIZE]={0};
 

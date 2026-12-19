@@ -199,8 +199,8 @@ a configuration made for each machine, not the CPUs alone.
 |---|---|---|
 | [crypto-benchmark](https://github.com/sebastien-riou/crypto-benchmark) | commit `c67b612`; `versions.txt` says `-dirty` for changes outside the code (editor settings, the main README) | this repository |
 | [lean-benchmark](https://github.com/sebastien-riou/lean-benchmark) | tag `v0.0.19`, commit `5bb3c3b87ef10c56952da93cb3a10f775dc33826` | `v0.0.19` |
-| [lean-bsp](https://github.com/sebastien-riou/lean-bsp) | commit `aa1adfa86d696faee1f943aa8ca4d3aa38e207af` (contract 1.9) | `e4b2a04` (contract 1.8), too old for this board package |
-| [lean-bsp-linux-host](https://github.com/sebastien-riou/lean-bsp-linux-host), the board package | commit `c7671eb861b73db0a1582957e42b15eb6fa46063`, branch `pin-and-uart-link` | nothing |
+| [lean-bsp](https://github.com/sebastien-riou/lean-bsp) | commit `aa1adfa86d696faee1f943aa8ca4d3aa38e207af` (contract 1.9) | the same |
+| [lean-bsp-linux-host](https://github.com/sebastien-riou/lean-bsp-linux-host), the board package | commit `c7671eb861b73db0a1582957e42b15eb6fa46063` | the same |
 | [mldsa-native](https://github.com/pq-code-package/mldsa-native) | commit `ea97cc798b85dad1662bbe9aea4e7e3ec9c4bbbb` | the same |
 | [mlkem-native](https://github.com/pq-code-package/mlkem-native) | commit `def370229aa57d759e5779a27261086d5855aead` | the same |
 | Test vectors | BTVG-MLDSA v0.0.6 and BTVG-MLKEM 0.0.2 | in this repository |
@@ -212,13 +212,11 @@ a configuration made for each machine, not the CPUs alone.
 
 ## Reproducing
 
-Once, to set up: the dependencies, cloned next to crypto-benchmark, then lean-bsp at contract 1.9 and the board
-package, and the right for a process to read the core's cycle counter:
+Once, to set up: the dependencies, which are cloned next to crypto-benchmark (lean-bsp with the board package), and
+the right for a process to read the core's cycle counter. GCC is the system's; no lean-hwbridge is needed:
 
 ````
-./initial-setup --addons mldsa-native,mlkem-native --test-renode off -y
-git -C ../lean-bsp checkout aa1adfa86d696faee1f943aa8ca4d3aa38e207af
-git clone -b pin-and-uart-link https://github.com/sebastien-riou/lean-bsp-linux-host ../lean-bsp-linux-host
+./initial-setup --addons mldsa-native,mlkem-native,lean-bsp-linux-host --test-renode off -y
 sudo sysctl kernel.perf_event_paranoid=2
 ````
 

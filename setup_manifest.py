@@ -148,6 +148,16 @@ ADDONS = {
             "helper_module": "nucleo-l011",
             "setup": None,
         },
+        {
+            # this machine as a board: the benchmark runs as a Linux process (x86-64, core cycles). The commit is on
+            # the branch pin-and-uart-link; a pinned commit is fetched alone, from whichever branch holds it
+            "name": "lean-bsp-linux-host",
+            "host": "github",
+            "path": "sebastien-riou/lean-bsp-linux-host",
+            "commit": "c7671eb861b73db0a1582957e42b15eb6fa46063",
+            "helper_module": "linux-host",
+            "setup": None,
+        },
     ],
 }
 
@@ -157,7 +167,7 @@ LEAN_BSP = {
     "name": "lean-bsp",
     "host": "github",
     "path": "sebastien-riou/lean-bsp",
-    "commit": "e4b2a04ec36ae8467884e282eb3abaf74bdfdaca",
+    "commit": "aa1adfa86d696faee1f943aa8ca4d3aa38e207af",  # contract 1.9 (linux-host); knows 1.0 to 1.9
     "build": ["pipx install --editable ."],
 }
 
