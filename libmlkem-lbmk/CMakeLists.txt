@@ -92,8 +92,22 @@ IF ( ${MLKEM_LIB} STREQUAL "MLKEM_NATIVE" )
 		MESSAGE( FATAL_ERROR "mlkem-native supports GOAL fast only, not '${GOAL}'" )
 	ENDIF()
 	# the options of crypto-libraries/mlkem-native.py
-	goal_opt( MLKEM_NATIVE_SERIAL_FIPS202 serial_fips202 1 )
-	goal_opt( MLKEM_NATIVE_OPT opt -Os )
+	IF ( ${TARGET_CPU} STREQUAL "native" )
+		# the host (on/native): mlkem-native's x86-64 backends (arithmetic and Keccak-f1600 four at a time, AVX2)
+		# need the instruction set of x86-64-v3, which the target's flags do not give. The 4-way Keccak and -O3 are
+		# mlkem-native's own choices (the serial Keccak and -Os above were measured on microcontrollers, which have
+		# no backend)
+		goal_opt( MLKEM_NATIVE_SERIAL_FIPS202 serial_fips202 0 )
+		goal_opt( MLKEM_NATIVE_MARCH march x86-64-v3 )
+		goal_opt( MLKEM_NATIVE_OPT opt -O3 )
+		set( MLKEM_NATIVE_HOST_OPTS -march=${MLKEM_NATIVE_MARCH} )
+		set( MLKEM_NATIVE_HOST_DEFS MLK_CONFIG_USE_NATIVE_BACKEND_FIPS202 )
+	ELSE()
+		goal_opt( MLKEM_NATIVE_SERIAL_FIPS202 serial_fips202 1 )
+		goal_opt( MLKEM_NATIVE_OPT opt -Os )
+		set( MLKEM_NATIVE_HOST_OPTS "" )
+		set( MLKEM_NATIVE_HOST_DEFS "" )
+	ENDIF()
 	IF ( "${MLKEM_NATIVE_SERIAL_FIPS202}" STREQUAL "1" )
 		set( MLKEM_NATIVE_GOAL_DEFS MLK_CONFIG_SERIAL_FIPS202_ONLY )
 	ELSEIF ( "${MLKEM_NATIVE_SERIAL_FIPS202}" STREQUAL "0" )
@@ -105,7 +119,7 @@ IF ( ${MLKEM_LIB} STREQUAL "MLKEM_NATIVE" )
 	enable_language(ASM)
 	add_library(mlkem-native STATIC
 		${MLKEM_NATIVE_DIR}/mlkem/mlkem_native.c
-		# empty on our CPUs: mlkem-native has no backend for them
+		# empty on our microcontrollers, which mlkem-native has no backend for; the AVX2 backend on the host
 		${MLKEM_NATIVE_DIR}/mlkem/mlkem_native_asm.S
 	)
 	target_compile_definitions(mlkem-native
@@ -118,13 +132,15 @@ IF ( ${MLKEM_LIB} STREQUAL "MLKEM_NATIVE" )
 	  PRIVATE
 		# single compilation unit
 		MLK_CONFIG_INTERNAL_API_QUALIFIER=static
-		# a native backend where one matches the CPU (none of ours), C otherwise
+		# a native backend where one matches the CPU (the host's x86-64 AVX2 one), C otherwise
 		MLK_CONFIG_USE_NATIVE_BACKEND_ARITH
+		${MLKEM_NATIVE_HOST_DEFS}
 	)
 	target_include_directories(mlkem-native PUBLIC ${MLKEM_NATIVE_DIR}/mlkem)
 	target_compile_options(mlkem-native PRIVATE
 		${cpu_PARAMS}
 		${compiler_OPTS}
+		${MLKEM_NATIVE_HOST_OPTS}
 		$<$<CONFIG:Debug>:-Og -g3 -ggdb>
 		$<$<NOT:$<CONFIG:Debug>>:${MLKEM_NATIVE_OPT}>
 	)

@@ -1,13 +1,15 @@
 find_package(Git)
 
 if(GIT_EXECUTABLE)
-  execute_process(
-    COMMAND ${GIT_EXECUTABLE} fetch --all
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    OUTPUT_VARIABLE GIT_DESCRIBE_VERSION
-    RESULT_VARIABLE GIT_DESCRIBE_ERROR_CODE
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
+  # git describe below reads the local tags: no fetch unless asked for (-DGIT_VERSION_FETCH=1, or the environment
+  # variable GIT_VERSION_FETCH=1). A fetch at each configure reached the remotes at every build, and where they are
+  # unreachable (offline, a sandbox, a server without GitHub access) it fails or waits on SSH
+  if(GIT_VERSION_FETCH OR "$ENV{GIT_VERSION_FETCH}" STREQUAL "1")
+    execute_process(
+      COMMAND ${GIT_EXECUTABLE} fetch --all
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+      )
+  endif()
   execute_process(
       COMMAND ${GIT_EXECUTABLE} rev-parse --short=10 HEAD
       RESULT_VARIABLE result_GIT_HASH

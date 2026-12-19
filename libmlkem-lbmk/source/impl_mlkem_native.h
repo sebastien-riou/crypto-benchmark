@@ -9,7 +9,12 @@
 
 //the configuration of the goal; a build with options (GOAL_CUSTOM) may differ from it
 #if MLKEM_NATIVE_INDEX == MLKEM_NATIVE_fast
-  #if !defined(MLK_CONFIG_SERIAL_FIPS202_ONLY) && !GOAL_CUSTOM
+  #if defined(__x86_64__)
+    //the host: the 4-way AVX2 Keccak of mlkem-native's x86-64 backend
+    #if defined(MLK_CONFIG_SERIAL_FIPS202_ONLY) && !GOAL_CUSTOM
+      #error "mlkem-native-fast on x86-64 expects the 4-way Keccak, not MLK_CONFIG_SERIAL_FIPS202_ONLY"
+    #endif
+  #elif !defined(MLK_CONFIG_SERIAL_FIPS202_ONLY) && !GOAL_CUSTOM
     #error "mlkem-native-fast expects MLK_CONFIG_SERIAL_FIPS202_ONLY"
   #endif
 #else

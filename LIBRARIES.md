@@ -8,8 +8,8 @@ A goal says what a configuration of a library is for (least RAM, least flash, fa
 | Library | `--lib` | `CRYPTO_LIB` | ML-DSA goals | ML-KEM goals | Other algorithms | Software targets |
 |---|---|---|---|---|---|---|
 | [dilithium-lowram](#dilithium-lowram) | `dilithium-lowram` | `OPEN_SOURCE` | `smallram` | | SHA-2 (libtomcrypt), with `buildit` only | every Cortex-M and RISC-V target |
-| [mldsa-native](#mldsa-native) | `mldsa-native` | `MLDSA_NATIVE` | `smallram`, `fast` | | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc` |
-| [mlkem-native](#mlkem-native) | `mlkem-native` | `MLKEM_NATIVE` | | `fast` | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc` |
+| [mldsa-native](#mldsa-native) | `mldsa-native` | `MLDSA_NATIVE` | `smallram`, `fast` | | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc`, `native` (the host, x86-64) |
+| [mlkem-native](#mlkem-native) | `mlkem-native` | `MLKEM_NATIVE` | | `fast` | | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc`, `rv64imac`, `rv64gc`, `native` (the host, x86-64) |
 | [pqm4](#pqm4) | `pqm4` | `PQM4` | `smallram`, `fast` | `smallram`, `fast` | | Cortex-M4, M7, M33, M52, M55 |
 | [PQMicroLib-Core](#pqmicrolib-core) | `pqmicrolib` | `PQSHIELD` | `smallram`, `balanced`, `fast` | `balanced`, `fast` | SHA-2: `balanced` | Cortex-M3 to M55, `rv32imc`, `rv32imcb`, `rv64imc` |
 | [PQRV](#pqrv) | `pqrv` | `PQRV` | `fast` | `fast` | | `rv32imc`, `rv32imcb` |
@@ -48,9 +48,11 @@ from its single-file sources, with the flags of the firmware (see
 
 - `-Os` was faster than `-O3` and `-O2` on the pico2 and the STM32U5A5.
 - Its RV32IM assembly NTT is used on `rv32imc` and `rv32imcb`; everything else, Keccak included, is C.
+- On `native` (the host, `linux-host`), both goals use its x86-64 AVX2 backends (arithmetic, and Keccak four states
+  at a time), with `-march=x86-64-v3` and `-O3`, mldsa-native's own choices.
 - mldsa-native assumes that 32x32->64-bit multiplications take constant time, which the Cortex-M3 does not
   provide.
-- Options (`--opt`): `opt` (the optimization flag), `reduce_ram` (0 or 1).
+- Options (`--opt`): `opt` (the optimization flag), `reduce_ram` (0 or 1), and on `native` `march`.
 
 ## mlkem-native
 
@@ -65,10 +67,12 @@ from its single-file sources (see [libmlkem-lbmk/CMakeLists.txt](libmlkem-lbmk/C
 - This is the fastest configuration on the pico2 and the STM32U5A5: the default 4-way Keccak was 2 to 7 % slower,
   and `-O3` and `-O2` were slower too. Being also the smallest, it is the only goal.
 - It has no backend for these targets: everything, Keccak included, is C.
+- On `native` (the host, `linux-host`), `fast` uses its x86-64 AVX2 backends (arithmetic, and Keccak four states at
+  a time: no `MLK_CONFIG_SERIAL_FIPS202_ONLY`), with `-march=x86-64-v3` and `-O3`, mlkem-native's own choices.
 - mlkem-native assumes that 32x32->64-bit multiplications take constant time, which the Cortex-M3 does not
   provide.
 - ML-KEM input checks: done by the library (in `enc_derand` and `dec`).
-- Options (`--opt`): `opt` (the optimization flag), `serial_fips202` (0 or 1).
+- Options (`--opt`): `opt` (the optimization flag), `serial_fips202` (0 or 1), and on `native` `march`.
 
 ## pqm4
 

@@ -68,6 +68,8 @@ def cpu_title(core_set):
     """'cortex-m33' -> 'Cortex-M33', '2xcortex-m33' -> '2x Cortex-M33', 'rv32imcb' -> 'RV32IMCB'"""
     def name(cpu):
         return 'Cortex-' + cpu[len('cortex-'):].upper() if cpu.startswith('cortex-') else cpu.upper()
+    if core_set == 'native':
+        return 'one core'  # the host (linux-host): the chip's name says which CPU
     return ' + '.join(name(cpu) if n == 1 else f'{n}x {name(cpu)}' for n, cpu in cores_module.parse(core_set))
 
 
@@ -81,7 +83,10 @@ def build(out_dir, sanity_tv=False, log=print):
     for p in sorted(glob.glob(os.path.join(data, '*.pickle'))):
         info = info_of(p)
         group = groups.setdefault((info['hw_platform'], info.get('cores', info.get('sw_target_cpu'))), {})
-        algo = group.setdefault(info['algo'], {'libs': set(), 'mhz': info.get('frequency_mhz')})
+        # the host's core cycles (format_results.py HOST_CORE_CYCLES): its clock moves from run to run, so no one
+        # frequency converts its figures to durations; the charts stay in cycles (the csv has microseconds per run)
+        mhz = None if info.get('cycle_counter') in ('rdpmc', 'tsc+addchain') else info.get('frequency_mhz')
+        algo = group.setdefault(info['algo'], {'libs': set(), 'mhz': mhz})
         algo['libs'].add(info['crypto_lib'])
     format_main = runpy.run_path(os.path.join(HERE, 'format_results.py'))['main']
     written, sections = [], []

@@ -9,8 +9,8 @@
 The chart, for one parameter set: one row per library, grouped by optimization goal (GOALS.md), and columns of
 bars, each column with its own scale from zero:
 - the time of the algorithm's main operation. With --mhz, the frequency of the CPU, it is a duration: in
-  milliseconds, or in microseconds when an average is below one millisecond. Without, it stays in millions of
-  cycles.
+  milliseconds, or in microseconds when an average is below one millisecond. Without, it stays in cycles: in
+  millions, or in thousands when an average is below one million.
   ML-KEM, decapsulation: average keys as a bar and, a few percent further on the same scale, the worst-case key
   as a dot.
   ML-DSA, signature: average over the messages, and slowest message. The slowest takes 10 to 20 times the average
@@ -145,8 +145,11 @@ def pair_decimals(pairs):
 
 def time_unit(panels, mhz):
     """-> (factor from millions of cycles, unit, unit in words): a duration when the CPU's frequency is given, in
-    milliseconds, or in microseconds when an average is below one millisecond."""
+    milliseconds, or in microseconds when an average is below one millisecond. Without it, cycles: in millions, or
+    in thousands when an average is below one million (a host's)."""
     if not mhz:
+        if min(r['time'] for rows in panels.values() for r in rows) < 1:
+            return 1000, 'thousands of cycles', 'thousands of cycles'
         return 1, 'millions of cycles', 'millions of cycles'
     if min(r['time'] for rows in panels.values() for r in rows) * 1000 / mhz < 1:
         return 1e6 / mhz, '\u00b5s', 'microseconds'

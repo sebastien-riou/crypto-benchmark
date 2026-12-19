@@ -197,8 +197,11 @@ class LeanBspPlatform:
         """The chip, for the titles of a round's figures: the most specific of the MCU's families (STM32L552,
         RP2350...), else the BSP's name."""
         families = (self.capabilities().get('mcu') or {}).get('families') or []
-        if not families and self.sw_target is not None and self._native(self._target(self.sw_target)):
-            return _host_cpu() or self.bsp
+        if not families and any(self._native(t) for t in self._targets()):
+            # the host (lean-bsp-linux-host), called before any build: its CPU, without the graphics of an APU
+            # ("AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M")
+            cpu = _host_cpu()
+            return cpu.split(' w/ ')[0] if cpu else self.bsp
         return families[-1] if families else self.bsp
 
     def versions(self, sw_target):

@@ -15,11 +15,13 @@ class MlkemNative:
             'rv64imc',
             'rv64imac',  # PolarFire SoC E51
             'rv64gc',  # PolarFire SoC U54
+            'native',  # the host (x86-64): with its AVX2 backends, see libmlkem-lbmk/CMakeLists.txt
             ]
 
     @staticmethod
     def algorithms():
-        # fast: MLK_CONFIG_SERIAL_FIPS202_ONLY and -Os, the fastest configuration measured (see libmlkem-lbmk/CMakeLists.txt)
+        # fast: MLK_CONFIG_SERIAL_FIPS202_ONLY and -Os, the fastest configuration measured on microcontrollers; on
+        # native, the 4-way AVX2 Keccak and -O3 (see libmlkem-lbmk/CMakeLists.txt)
         return {
             'mlkem':['fast'],
         }
@@ -28,8 +30,9 @@ class MlkemNative:
     def options(algo):
         # read by libmlkem-lbmk/CMakeLists.txt
         return {
-            'opt': 'compiler optimization flag, e.g. -O3 (default -Os)',
-            'serial_fips202': '1: MLK_CONFIG_SERIAL_FIPS202_ONLY, 0: the 4-way Keccak (default 1)',
+            'opt': 'compiler optimization flag, e.g. -O3 (default -Os; -O3 on native)',
+            'march': 'native only: the -march of mlkem-native (default x86-64-v3, which its AVX2 backends need)',
+            'serial_fips202': '1: MLK_CONFIG_SERIAL_FIPS202_ONLY, 0: the 4-way Keccak (default 1; 0 on native)',
         }
 
     def __init__(self):
