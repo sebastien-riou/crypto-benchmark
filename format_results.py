@@ -493,8 +493,9 @@ def main(args_target,args_algo,format,*,
         return f'{lib_name(lib)}-{goal}'
     # goals built with options, reported as 'custom': full name -> (library, goal, options)
     customs = {}
-    # library name -> the revisions of the library in the reported runs
+    # library name -> the revisions of the library in the reported runs; (row, parameter set) -> (library, revision)
     lib_revs = {}
+    run_revs = {}
 
     lib_names = []
     if args_lib:
@@ -542,6 +543,7 @@ def main(args_target,args_algo,format,*,
                 customs[full_name] = (lib, info['goal'], info['goal_opts'])
             if info.get('lib_rev'):
                 lib_revs.setdefault(lib, set()).add(info['lib_rev'])
+                run_revs[(full_name,pset)] = (lib, info['lib_rev'])
 
             # ML-KEM: the runs on the test vectors of BTVG-MLKEM, or with args_sanity_tv the others (see mlkem_tv_record)
             tv_record = None
@@ -736,8 +738,18 @@ def main(args_target,args_algo,format,*,
             for full_name,pset in dropped:
                 del libs[full_name][pset]
                 del host_counters[(full_name,pset)]
+                del host_mhz[(full_name,pset)]
                 if not libs[full_name]:
                     del libs[full_name]
+            # what else the left-out runs gave: custom goals of which no run is left, their wrap notes, revisions
+            customs = {k: v for k, v in customs.items() if k in libs}
+            gone = {f'{n} {ps} ' for n,ps in dropped}
+            wraps_corrected = {w for w in wraps_corrected if not any(w.startswith(g) for g in gone)}
+            wraps_ambiguous = {w for w in wraps_ambiguous if not any(w.startswith(g) for g in gone)}
+            lib_revs = {}
+            for key,(lib,rev) in run_revs.items():
+                if key not in dropped:
+                    lib_revs.setdefault(lib, set()).add(rev)
             methods = set(host_counters.values())
         if methods and methods <= set(HOST_CORE_CYCLES):
             PERF_UNIT, PERF_DIVIDER = 'thousand cycles', 1000
