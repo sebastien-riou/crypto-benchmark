@@ -65,7 +65,9 @@ Each operation runs 50 times on each test case, not 5: a host's caches, branch p
 sample noisy. `NTRIALS=<n>` in the environment of `benchmark.py` sets another number. The host's reports add a
 table of quartiles (first quartile, median, third quartile) over all the trials of the test cases the average comes
 from: for ML-DSA, all the messages of the set; for ML-KEM, the average set. They resist interrupts and clock changes
-better than the minimum, the average and the maximum.
+better than the minimum, the average and the maximum. For the same reason, a host report counts each test case for the
+median of its trials: the average is the mean of these medians (over the same test cases as on the boards), and the
+worst figure is the slowest test case's median, not its largest reading, which there is mostly noise.
 
 `LEAN_BSP_CYCLES` (`rdpmc`, `tsc` or `ns`) forces one of them. With core cycles, the tables are in thousands of
 cycles. They are followed by the same tables in microseconds, at the core clock the board package measured when the

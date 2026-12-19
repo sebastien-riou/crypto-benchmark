@@ -610,8 +610,14 @@ def main(args_target,args_algo,format,*,
                 corrected = any('cycles corrected' in t for t in r['data'])
                 ambiguous = any('counter wraps' in t and t['counter wraps'] is None for t in r['data'])
                 min_cycles = min(cycles)
-                max_cycles = max(cycles)
-                ave_cycles = math.ceil(sum(cycles)/len(cycles))
+                # the host: a test case's figure, for the worst and for the average (the mean over the test cases),
+                # is the median of its trials, not their maximum or mean, which there carry noise (interrupts, clock
+                # changes), all the more with its 50 trials
+                if args_target == 'native':
+                    max_cycles = ave_cycles = statistics.median(cycles)
+                else:
+                    max_cycles = max(cycles)
+                    ave_cycles = math.ceil(sum(cycles)/len(cycles))
                 stack_sizes = get_field(r['data'],'stack size')
                 max_stack = max(stack_sizes)
                 try:
@@ -761,6 +767,8 @@ def main(args_target,args_algo,format,*,
     host_us = None # core cycles: the same results in nanoseconds, for the table in microseconds
     host_notes = ''
     if args_target == 'native':
+        host_notes += ('On the host each test case counts for the median of its trials: the average is the mean of '
+                       'these medians and the worst the slowest one (the trials\' mean and maximum carry noise).\n')
         methods = set(host_counters.values())
         if methods & set(HOST_CORE_CYCLES) and 'ns' in methods:
             # nanoseconds (runs made before core cycles, or on a host without them) cannot share a table with core
