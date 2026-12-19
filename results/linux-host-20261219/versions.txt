@@ -1,0 +1,14 @@
+command: python3 benchmark.py --hw-platform linux-host --cores native --lib mldsa-native mlkem-native --algo mldsa mlkem --out results/linux-host-20261219 --keep-going
+date: 2026-12-19 16:57 +0100
+crypto-benchmark: v0.0.20-27-gc67b612-dirty, commit c67b6126878aafc305326cf829e57b279d86c34d
+lean-benchmark: v0.0.19
+libraries (revision, "+": with local changes):
+  mldsa-native: ea97cc79
+  mlkem-native: def37022
+hardware platforms:
+  linux-host:
+    lean-bsp 0+unknown, commit aa1adfa86d696faee1f943aa8ca4d3aa38e207af
+    BSP linux-host 0.2.0 (contract 1.9), commit c7671eb861b73db0a1582957e42b15eb6fa46063
+    host CPU: AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M, pinned to CPUs 2
+    native compiler: gcc, gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cmake: cmake version 4.3.1

@@ -28,6 +28,8 @@ The same libraries, goals and parameter sets were measured on the smaller STM32L
 
 wolfSSL, mldsa-native and mlkem-native were also measured on 64-bit RISC-V, the two cores of the PolarFire SoC Discovery Kit (U54 and E51 at 600 MHz), in [results/mpfs-disco-kit-20261201](results/mpfs-disco-kit-20261201/README.md).
 
+mldsa-native and mlkem-native were also measured on an x86-64 laptop CPU (AMD Ryzen AI 9 HX PRO 370, one Zen 5 core), with their AVX2 code, in [results/linux-host-20261219](results/linux-host-20261219/README.md): 20 to 42 times fewer cycles than the Cortex-M33 of the STM32L552.
+
 AES-128 CMAC, the one algorithm that fits, was measured on the smallest board, the NUCLEO-L011K4 (Cortex-M0+, 2 KiB of RAM), in [results/nucleo-l011-20261201](results/nucleo-l011-20261201/README.md).
 
 ## Current status
@@ -39,6 +41,7 @@ AES-128 CMAC, the one algorithm that fits, was measured on the smallest board, t
   - Microchip PolarFire SoC Discovery Kit (MPFS095T, RV64 E51 and U54): `mpfs-disco-kit`
   - STMicroelectronics NUCLEO-L011K4 (STM32L011, Cortex-M0+, 2 KiB of RAM: AES only): `nucleo-l011`
   - the CPUs Renode emulates
+  - this machine, as a board: `linux-host` (x86-64 Linux, core cycles; see [CYCLE_COUNTS.md](CYCLE_COUNTS.md#the-host))
 - Algorithms ([ALGORITHMS.md](ALGORITHMS.md)):
   - [ML-DSA](ALGORITHMS.md#ml-dsa)
   - [ML-KEM](ALGORITHMS.md#ml-kem)
