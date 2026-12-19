@@ -54,19 +54,33 @@ def parse(path):
     """-> (perf, mem, notes): perf[(implementation, pset)][operation] = [minimum, average, worst] (strings, as
     printed), mem[(implementation, pset)] = [stack, heap, static RAM, flash] (strings), notes = the other lines."""
     perf, mem, notes = {}, {}, []
+    perf_tables = 0 # the host's results have a second performance table, in microseconds: only the first is read
     with open(path) as f:
         for line in f:
             fields = [x.strip() for x in line.rstrip('\n').split(',')]
+            if line.startswith('Performance'):
+                perf_tables += 1
             if len(fields) == 6 and fields[1].isdigit():
                 key = (fields[0], fields[1])
                 try:
                     float(fields[2])
                     mem[key] = fields[2:]
                 except ValueError:
-                    perf.setdefault(key, {})[fields[2]] = fields[3:]
+                    if perf_tables <= 1:
+                        perf.setdefault(key, {})[fields[2]] = fields[3:]
             elif line.strip() and not line.startswith('Implementation,'):
                 notes.append(line.strip())
     return perf, mem, notes
+
+
+def perf_scale(notes):
+    """The factor from the performance table's unit to millions of cycles. The host's tables (format_results.py) are
+    in thousands of cycles, or in microseconds for runs whose counter counted nanoseconds, as cycles of 1 GHz (their
+    frequency_mhz is 1000)."""
+    for line in notes:
+        if line.startswith('Performance'):
+            return 1e-3 if '(in thousand cycles)' in line or '(in microseconds)' in line else 1
+    return 1
 
 
 def algo_of(perf):
@@ -342,11 +356,16 @@ def tables(perf, mem, notes, algo):
 def draw(csv, pset, title, output, mhz=None):
     """Draws the chart of one parameter set of csv (a table of format_results.py) into output, an SVG file.
     Returns the chart's text alternative."""
-    perf, mem, _ = parse(csv)
+    perf, mem, notes = parse(csv)
     algo = algo_of(perf)
     panels = rows_of(perf, mem, pset, algo)
     if not panels:
         raise ValueError(f'no result for the parameter set {pset} in {csv}')
+    scale = perf_scale(notes)
+    for rows in panels.values():
+        for r in rows:
+            r['time'] *= scale
+            r['worst'] *= scale
     with open(output, 'w') as f:
         f.write(chart(panels, algo, title, mhz))
     return alt_text(panels, algo, title, mhz)

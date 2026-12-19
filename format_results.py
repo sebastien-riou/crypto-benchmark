@@ -7,6 +7,7 @@ import report_footprint
 import humanfriendly
 import glob
 import pickle
+import copy
 import math
 import ast
 import functools
@@ -25,9 +26,13 @@ def format_size_kib(num: int, *,precision=2) -> str:
     return out
 
 # The unit of the performance tables: millions of cycles, except on the host (software target native, the
-# lean-bsp-linux-host board), whose counter counts nanoseconds (1 GHz): there microseconds, set by main()
+# lean-bsp-linux-host board), set by main() from the runs' counter (info field cycle_counter, CYCLE_COUNTS.md):
+# thousands of core cycles ("rdpmc", "tsc+addchain"), followed by the same table in microseconds at each run's
+# measured rate; microseconds alone for runs whose counter counts nanoseconds ("ns", or runs made before the field)
 PERF_UNIT = 'million cycles'
 PERF_DIVIDER = 1000*1000
+HOST_CORE_CYCLES = ('rdpmc', 'tsc+addchain')
+HOST_RATIO_DRIFT = 0.01 # tsc+addchain: a ratio that moved more than this between the start and the end of a run
 
 def format_number_millions(num: int, *,precision=2) -> str:
     divider = PERF_DIVIDER
@@ -405,10 +410,12 @@ def main(args_target,args_algo,format,*,
          file=None):
     
     global PERF_UNIT, PERF_DIVIDER
-    if args_target == 'native':
-        PERF_UNIT, PERF_DIVIDER = 'microseconds', 1000
-    else:
-        PERF_UNIT, PERF_DIVIDER = 'million cycles', 1000*1000
+    PERF_UNIT, PERF_DIVIDER = 'million cycles', 1000*1000 # the host's: once its runs are read
+    # the host (native): the counter of each reported run, its rate (lean-benchmark's 'counter'), and the runs whose
+    # core clock moved (tsc+addchain: the ratio at the start and at the end, lean-benchmark's 'end info')
+    host_counters = {}
+    host_mhz = {}
+    host_drift = set()
     libs = {}
     wraps_corrected = set() # rows whose reading the host corrected for cycle counter wraps (notes)
     wraps_ambiguous = set()
@@ -544,6 +551,21 @@ def main(args_target,args_algo,format,*,
                     continue
                 tv_record = mlkem_tv_record(info['tv_name'])
                 tv_names[(full_name,pset)] = info['tv_name']
+
+            if args_target == 'native':
+                method = info.get('cycle_counter', 'ns')
+                host_counters[(full_name,pset)] = method
+                hz = data.get('counter', {}).get('hz', 0)
+                if method in HOST_CORE_CYCLES and not hz:
+                    raise RuntimeError(f'{p}: counter {method} without its rate: microseconds cannot be derived')
+                host_mhz[(full_name,pset)] = hz/1e6
+                if method == 'tsc+addchain':
+                    end = data.get('end info', [])
+                    end = dict(zip(end[::2], end[1::2]))
+                    start_ratio = float(info['cycles_per_tsc_tick'])
+                    end_ratio = float(end.get('cycles_per_tsc_tick', 'nan'))
+                    if not abs(end_ratio/start_ratio - 1) <= HOST_RATIO_DRIFT: # nan (no end ratio) too
+                        host_drift.add(f'{full_name} {pset} ({start_ratio:.4f} then {end_ratio:.4f})')
 
             if full_name not in libs:
                 libs[full_name] = {}
@@ -699,6 +721,37 @@ def main(args_target,args_algo,format,*,
 
     logging.debug(libs)
 
+    # the host's unit, from its runs' counter: core cycles, or nanoseconds (runs made before core cycles, a host
+    # without perf nor an invariant TSC)
+    host_us = None # core cycles: the same results in nanoseconds, for the table in microseconds
+    host_notes = ''
+    if args_target == 'native':
+        methods = set(host_counters.values())
+        if methods & set(HOST_CORE_CYCLES) and 'ns' in methods:
+            # nanoseconds (runs made before core cycles, or on a host without them) cannot share a table with core
+            # cycles: the core-cycle runs are reported, the others left out
+            dropped = sorted(k for k,m in host_counters.items() if m == 'ns')
+            logging.warning(f'host runs in nanoseconds left out, the others count core cycles: '
+                            f'{", ".join(f"{n} {ps}" for n,ps in dropped)}')
+            for full_name,pset in dropped:
+                del libs[full_name][pset]
+                del host_counters[(full_name,pset)]
+                if not libs[full_name]:
+                    del libs[full_name]
+            methods = set(host_counters.values())
+        if methods and methods <= set(HOST_CORE_CYCLES):
+            PERF_UNIT, PERF_DIVIDER = 'thousand cycles', 1000
+            host_us = {} # filled once the rows have their final names (custom goals, below)
+            what = {'rdpmc': 'core cycles counted by the CPU (perf rdpmc)',
+                    'tsc+addchain': 'the time stamp counter scaled to core cycles by an add chain measured at the start of the run'}
+            host_notes += f'Cycle counter: {"; ".join(what[m] for m in sorted(methods))} (CYCLE_COUNTS.md).\n'
+            rates = sorted({f'{mhz:.0f}' for mhz in host_mhz.values()})
+            host_notes += f'Microseconds at the core clock measured at the start of each run: {" / ".join(rates)} MHz.\n'
+            if host_drift:
+                host_notes += f'Core clock moved during the run (cycles per TSC tick at the start then at the end): {"; ".join(sorted(host_drift))}.\n'
+        else:
+            PERF_UNIT, PERF_DIVIDER = 'microseconds', 1000
+
     # A goal built with options is not a standard goal: its rows read '<library>-custom[n]', and a note gives
     # the goal it starts from and the options. No comma in the notes: they are lines of the CSV file.
     notes = ''
@@ -712,6 +765,8 @@ def main(args_target,args_algo,format,*,
         lib,goal,goal_opts = customs[full_name]
         display_name = f'{lib}-{goals_module.CUSTOM}[{n}]'
         libs[display_name] = libs.pop(full_name)
+        for key in [k for k in host_mhz if k[0] == full_name]:
+            host_mhz[(display_name,key[1])] = host_mhz.pop(key)
         for key in [k for k in tv_names if k[0] == full_name]:
             tv_names[(display_name,key[1])] = tv_names.pop(key)
         notes += f'[{n}]: {lib}-{goal} with {goal_opts.replace(",", " ")} (not a standard goal).\n'
@@ -726,19 +781,40 @@ def main(args_target,args_algo,format,*,
             notes += ' (+: with local changes)'
         notes += '.\n'
 
+    notes = host_notes + notes
+    if host_us is not None:
+        host_us = copy.deepcopy(libs)
+        for full_name in host_us:
+            for pset in host_us[full_name]:
+                mhz = host_mhz[(full_name,pset)]
+                for v in host_us[full_name][pset].values():
+                    if isinstance(v, dict) and 'ave_cycles' in v:
+                        for k in ('min_cycles','ave_cycles','max_cycles'):
+                            v[k] = round(v[k] * 1000 / mhz) # nanoseconds
+
+    def perf_tables(libs, notes):
+        match format:
+            case 'latex':
+                print(gen_latex_perf_table(libs,pset_list=args_pset, op_list=args_op),file=file)
+                print(gen_latex_perf_vs_msg_len_table(libs,pset_list=args_pset, op_list=args_op),file=file)
+            case 'csv':
+                match args_algo:
+                    case 'mldsa':
+                        print(gen_csv_perf_table_mldsa(libs, op_list=args_op) + notes,file=file)
+                    case 'mlkem':
+                        print(gen_csv_perf_table_mlkem(libs, op_list=args_op, tv_names=tv_names) + notes,file=file)
+                    case _:
+                        print(gen_csv_perf_table(libs, op_list=args_op) + notes,file=file)
+
+    perf_tables(libs, notes)
+    if host_us is not None and args_algo in ('mldsa', 'mlkem'):
+        # the same tables in microseconds, at each run's measured core clock
+        PERF_UNIT, PERF_DIVIDER = 'microseconds', 1000
+        perf_tables(host_us, '')
     match format:
         case 'latex':
-            print(gen_latex_perf_table(libs,pset_list=args_pset, op_list=args_op),file=file)
-            print(gen_latex_perf_vs_msg_len_table(libs,pset_list=args_pset, op_list=args_op),file=file)
             print(gen_latex_footprint_table(libs,pset_list=args_pset),file=file)
         case 'csv':
-            match args_algo:
-                case 'mldsa':
-                    print(gen_csv_perf_table_mldsa(libs, op_list=args_op) + notes,file=file)
-                case 'mlkem':
-                    print(gen_csv_perf_table_mlkem(libs, op_list=args_op, tv_names=tv_names) + notes,file=file)
-                case _:
-                    print(gen_csv_perf_table(libs, op_list=args_op) + notes,file=file)
             print(gen_csv_footprint_table(libs),file=file)
 
 

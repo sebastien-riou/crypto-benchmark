@@ -26,10 +26,21 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "bsp_api.h"
 #include "lbmk_helpers.h"
 #include "lean-benchmark.h"
+
+/* lean-bsp-linux-host's own header, beyond the contract: which counter bsp_cycle_count64 reads (core cycles through
+ * perf's rdpmc, the TSC scaled to core cycles by an add chain, or nanoseconds), why it refused the better ones, and
+ * the add chain's ratio, measured again at the end of the run */
+#if defined(__has_include)
+#if __has_include("bsp_linux_host.h")
+#include "bsp_linux_host.h"
+#define CB_LINUX_HOST 1
+#endif
+#endif
 
 #ifndef CB_HW_PLATFORM
 #error "CB_HW_PLATFORM: the platform name the results carry, e.g. \"pico2-cortex-m33\" (benchmark.py passes it)"
@@ -142,7 +153,8 @@ uint64_t LBMK_get_cpu_timestamp() { return bsp_cycle_count(); }
 #endif
 
 /* the counter's rate, the same for bsp_cycle_count and bsp_cycle_count64 (contract): with it, lean-benchmark's host
- * checks each reading against its own timing, and corrects a 32-bit count that wrapped during a call */
+ * checks each reading against its own timing, and corrects a 32-bit count that wrapped during a call. A uint64_t
+ * since contract 1.9 (a host's core clock exceeds 2^32 Hz), a uint32_t before: held in a uint64_t either way */
 uint64_t LBMK_cpu_timestamp_hz() { return bsp_cpu_freq_hz(); }
 
 void LBMK_clear_caches() { bsp_clear_caches(); }
@@ -290,6 +302,35 @@ static void cb_reg_snapshot(void) {
 }
 #endif
 
+#if defined(CB_LINUX_HOST)
+/* The host's counter (lean-bsp-linux-host): "rdpmc", "tsc+addchain" or "ns", an info field. With "tsc+addchain", the
+ * counter is the TSC scaled by core cycles per TSC tick measured at the start of the run: the info field
+ * cycles_per_tsc_tick has that ratio, and the end info has it measured again once the last record is sent, so that
+ * format_results can flag a run during which the core clock moved. */
+static char cb_ratio_start[24], cb_ratio_end[24];
+static void cb_ratio_text(char buf[24], uint32_t ppm) {
+    snprintf(buf, 24, "%lu.%06lu", (unsigned long)(ppm / 1000000u), (unsigned long)(ppm % 1000000u));
+}
+static bool cb_tsc_mode(void) { return 0 == strcmp(bsp_linux_host_cycle_method(), "tsc+addchain"); }
+
+/* the end info: the ratio measured again (tsc+addchain only), and why the counters better than the one taken were
+ * refused (perf closed to users, ...), "" if none. Not in the start's info: lean-benchmark names the results file
+ * after the info values, and a long reason would push the library's out of the name. */
+unsigned int LBMK_end_info(const char ***info) {
+    static const char *end_info[4];
+    unsigned int n = 0;
+    end_info[n++] = "cycle_counter_refusals";
+    end_info[n++] = bsp_linux_host_cycle_refusals();
+    if (cb_tsc_mode()) {
+        cb_ratio_text(cb_ratio_end, bsp_linux_host_cycles_per_tsc_ppm());
+        end_info[n++] = "cycles_per_tsc_tick";
+        end_info[n++] = cb_ratio_end;
+    }
+    *info = end_info;
+    return n;
+}
+#endif
+
 /* v in decimal, ending at the end of buf, without snprintf: on a 16 KiB flash (the STM32L011) newlib's formatted
  * output takes about 2 KiB, more than the firmware has to spare */
 static const char *decimal(char buf[12], uint32_t v) {
@@ -306,7 +347,10 @@ int app_main(void) {
     LBMK_init_leancom();  /* waits for the host's handshake */
     LBMK_println("crypto-benchmark on " CB_HW_PLATFORM);
     char frequency_mhz_digits[12];
-    const char *frequency_mhz = decimal(frequency_mhz_digits, bsp_cpu_freq_hz() / 1000000u);
+    const char *frequency_mhz = decimal(frequency_mhz_digits, (uint32_t)((uint64_t)bsp_cpu_freq_hz() / 1000000u));
+#if defined(CB_LINUX_HOST)
+    cb_ratio_text(cb_ratio_start, cb_tsc_mode() ? bsp_linux_host_cycles_per_tsc_ppm() : 0);
+#endif
     const char *hw_info[] = {
         "hw_platform", CB_HW_PLATFORM,
         "frequency_mhz", frequency_mhz,
@@ -324,6 +368,10 @@ int app_main(void) {
         /* bsp_clear_caches cannot invalidate the data cache here (the PolarFire's U54, app.toml): the figures are
            measured with a warm data cache, only the instruction cache is cleared (fence.i) */
         "cache_clear", "icache-only",
+#endif
+#if defined(CB_LINUX_HOST)
+        "cycle_counter", bsp_linux_host_cycle_method(),
+        "cycles_per_tsc_tick", cb_ratio_start, /* "0.000000" unless the counter is "tsc+addchain" */
 #endif
     };
     if (!cycle_counter_alive()) LBMK_println("WARNING: the cycle counter does not count, every figure will read 0");

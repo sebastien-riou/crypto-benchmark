@@ -36,8 +36,32 @@ The tables are in millions of cycles. The figures convert them to milliseconds w
 | PolarFire SoC Discovery Kit: E51 (`rv64imac`) and U54 (`rv64gc`) | `mcycle`, read at its full width by `bsp_cycle_count64()` (lean-bsp contract 1.8) | 64 bits | instruction cache (`fence.i`). The E51 has no data cache; the U54's cannot be invalidated, so its figures are measured with a warm data cache (info field `cache_clear=icache-only`) |
 | Renode, Cortex-M targets | DWT `CYCCNT` of Renode's model, at 72 MHz (`target/<cpu>/generic.repl`); SysTick on `cortex-m0plus`, which has no DWT | 32 bits; 24 for `cortex-m0plus` | none |
 | Renode, RISC-V targets | `mcycle` of Renode's model (with `mcycleh` on RV32) | 32 bits; 64 for `rv64imac` and `rv64gc` | none |
+| This machine as a board (`linux-host`, software target `native`, lean-bsp-linux-host) | Core cycles, by the first method the machine allows (see [The host](#the-host)): `rdpmc`, `tsc+addchain`, or nanoseconds (`ns`) | 64 bits (`bsp_cycle_count64()`) | none (info field `cache_clear=none`): each trial runs with the caches as the previous one left them |
 | Linux (`target/linux`, host tests) | `rdtsc`: the x86 time stamp counter, which runs at a constant rate, not in core cycles | 64 bits | none |
 
 Renode does not model pipelines, caches or memory wait states: its counters follow the emulated instructions (on the
 Cortex-M33 target, about 0.72 counts per executed instruction were observed). Renode figures compare code paths on one
 target; they do not predict a board's cycles.
+
+## The host
+
+On `linux-host`, the board package picks the counter when the process starts, and the info field `cycle_counter`
+says which one it took:
+
+1. **`rdpmc`:** the core's cycle counter, through Linux perf (`perf_event_open`, `PERF_COUNT_HW_CPU_CYCLES`, user
+   code only, on the CPU the process is pinned to), read with the `rdpmc` instruction. These are the cycles the core
+   executed, whatever its clock does. Perf must be open to users: `kernel.perf_event_paranoid` at 2 or less (Rocky 9's
+   default; Ubuntu ships 4), and `/sys/bus/event_source/devices/cpu/rdpmc` not 0.
+2. **`tsc+addchain`:** where perf is refused, the x86 time stamp counter, which runs at a constant rate, scaled to
+   core cycles by a ratio measured when the process starts: a chain of dependent additions, one cycle each, timed with
+   the TSC. The info field `cycles_per_tsc_tick` has that ratio. The ratio is measured again once the last record is
+   sent (lean-benchmark's end info, v0.0.19 and later). If the two differ by more than 1 %, the core clock moved
+   during the run, and the tables say so in a note.
+3. **`ns`:** where neither is available (no invariant TSC, or not x86): nanoseconds of `CLOCK_MONOTONIC`, as before
+   core cycles. The tables of such runs are in microseconds only.
+
+`LEAN_BSP_CYCLES` (`rdpmc`, `tsc` or `ns`) forces one of them. With core cycles, the tables are in thousands of
+cycles. They are followed by the same tables in microseconds, at the core clock the board package measured when the
+process started (the `frequency_mhz` info field). Set the process's CPU with `LEAN_BSP_CPUS` (pinning, see
+`hardware-platforms/linux-host.py`) and keep the machine quiet: other work, frequency changes and the SMT sibling
+all change the microseconds; only the last also changes the cycles.
