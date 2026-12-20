@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Download every file of a published Cerise release.
+
+    fetch_cerise vX.Y.Z [--dir DIR]     download into DIR (default: cerise-vX.Y.Z)
+    fetch_cerise vX.Y.Z --list          list the files, download nothing
+    ... --sums FILE                     the release must match FILE, a SHA256SUMS you keep
+
+Copy this file into a repository that uses Cerise: it needs Python 3 and nothing else.
+
+It downloads all the files of package "cerise", version X.Y.Z, in the package registry of the
+Cerise project on GitLab: the assets of release vX.Y.Z (the manual, the RTL bundle, the toolchain
+package, the FPGA bundle, SHA256SUMS). Each file is checked against the sha256 that the registry
+gives for it, and against SHA256SUMS when the version has one. A file is first written to
+NAME.part and renamed once checked. A file that DIR already holds with the right sha256 is not
+downloaded again.
+
+Those checks find a damaged download, not a file replaced in the registry. To find that too,
+keep the release's SHA256SUMS in your repository and pass it with --sums: the release's files
+must then be the ones it lists, with its sha256, and the release's own SHA256SUMS must say the
+same. With --list, --sums checks the registry's sha256 against FILE and downloads nothing.
+
+Token: PQS_GITLAB_PAT_ARTIFACTS from the environment, an access token with the read_api scope.
+Without it, in a GitLab CI job, CI_JOB_TOKEN; the Cerise project must then list the job's project
+in Settings > CI/CD > Job token permissions. The token goes only to the GitLab server, in a header
+that does not follow redirects, and is never printed.
+
+Server and project: https://gitlab.pqsh.net and sebastienriou/cerise; the environment variables
+CERISE_GITLAB_URL and CERISE_PROJECT change them.
+
+Exit status: 0 when every file is in DIR and checked, 1 on any error, 2 on a usage error.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+GITLAB = os.environ.get('CERISE_GITLAB_URL', 'https://gitlab.pqsh.net').rstrip('/')
+PROJECT = os.environ.get('CERISE_PROJECT', 'sebastienriou/cerise')
+API = f"{GITLAB}/api/v4/projects/{urllib.parse.quote(PROJECT, safe='')}"
+PACKAGE = 'cerise'
+SUMS = 'SHA256SUMS'
+NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*\Z')    # a file name, never a path
+HEX64 = re.compile(r'[0-9a-f]{64}\Z')
+TIMEOUT = 60                                           # seconds without data before giving up
+CHUNK = 1 << 20
+
+
+def fail(msg):
+    print(f'fetch_cerise: {msg}', file=sys.stderr)
+    sys.exit(1)
+
+
+def token():
+    for var, header in (('PQS_GITLAB_PAT_ARTIFACTS', 'Private-Token'),
+                        ('CI_JOB_TOKEN', 'Job-Token')):
+        if os.environ.get(var):
+            return header, os.environ[var]
+    fail('no token: set PQS_GITLAB_PAT_ARTIFACTS to a GitLab access token with the read_api scope')
+
+
+def get(url, auth):
+    req = urllib.request.Request(url, headers={'User-Agent': 'fetch_cerise'})
+    req.add_unredirected_header(*auth)                 # not sent on to a redirect's target
+    try:
+        return urllib.request.urlopen(req, timeout=TIMEOUT)
+    except urllib.error.HTTPError as e:
+        why = {401: 'the token is wrong, has expired, or lacks the read_api scope',
+               403: 'the token may not read the Cerise project',
+               404: 'not found, or the token may not see it'}.get(e.code, e.reason)
+        fail(f'{url}: HTTP {e.code}, {why}')
+    except (urllib.error.URLError, OSError) as e:
+        fail(f'{url}: {getattr(e, "reason", e)}')
+
+
+def get_all(url, auth):
+    """A list from the API, every page of it."""
+    items, page = [], '1'
+    while page:
+        sep = '&' if '?' in url else '?'
+        with get(f'{url}{sep}per_page=100&page={page}', auth) as r:
+            try:
+                got = json.load(r)
+            except (ValueError, OSError) as e:
+                fail(f'{url}: not the API\'s answer ({e})')
+            if not isinstance(got, list):
+                fail(f'{url}: not a list: {str(got)[:200]}')
+            items += got
+            page = r.headers.get('X-Next-Page', '')
+    return items
+
+
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(CHUNK), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def read_sums(path):
+    """The name -> sha256 of a SHA256SUMS file, as sha256sum writes it."""
+    sums = {}
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f'{path}: {e}')
+    for line in lines:
+        if not line.strip():
+            continue
+        m = re.fullmatch(r'([0-9a-fA-F]{64}) [ *]([^/]+)', line)
+        if not m:
+            fail(f'{path}: cannot read the line {line!r}')
+        name, sha = m.group(2), m.group(1).lower()
+        if sums.get(name, sha) != sha:
+            fail(f'{path}: two sha256 for {name}')
+        sums[name] = sha
+    return sums
+
+
+def download(version, name, size, sha, dest, auth):
+    """Download a file of the package to dest, through dest.part; check its size and sha256."""
+    url = f'{API}/packages/generic/{PACKAGE}/{version}/{urllib.parse.quote(name)}'
+    part = dest + '.part'
+    h, n = hashlib.sha256(), 0
+    try:
+        try:
+            with get(url, auth) as r, open(part, 'wb') as f:
+                for block in iter(lambda: r.read(CHUNK), b''):
+                    h.update(block)
+                    f.write(block)
+                    n += len(block)
+        except OSError as e:
+            fail(f'{name}: {e}')
+        if size is not None and n != size:
+            fail(f'{name}: got {n} bytes, the registry has {size}')
+        if sha and h.hexdigest() != sha:
+            fail(f'{name}: sha256 {h.hexdigest()}, expected {sha}')
+        os.replace(part, dest)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog='fetch_cerise',
+                                 description='Download every file of a published Cerise release.')
+    ap.add_argument('tag', metavar='vX.Y.Z', help='the release, for example v0.0.5')
+    ap.add_argument('--dir', help='where to put the files (default: cerise-vX.Y.Z)')
+    ap.add_argument('--list', action='store_true', help='list the files, download nothing')
+    ap.add_argument('--sums', metavar='FILE',
+                    help='a SHA256SUMS kept in your repository: the release must match it')
+    args = ap.parse_args()
+    if not re.fullmatch(r'v\d+\.\d+\.\d+', args.tag):
+        ap.error(f'{args.tag} is not a release: give vX.Y.Z, for example v0.0.5')
+    version = args.tag[1:]
+    auth = token()
+
+    listed = get_all(f'{API}/packages?package_type=generic&package_name={PACKAGE}', auth)
+    packages = [p for p in listed if p.get('name') == PACKAGE]
+    found = [p for p in packages if p.get('version') == version]
+    if not found:
+        have = sorted({p['version'] for p in packages},
+                      key=lambda v: [int(x) if x.isdigit() else -1 for x in v.split('.')])
+        fail(f'no release {args.tag} in {GITLAB}/{PROJECT}; published: '
+             + (', '.join('v' + v for v in have) or 'none'))
+    files = {}                  # name -> the newest file of that name, the one a download gets
+    for p in found:
+        for f in get_all(f"{API}/packages/{p['id']}/package_files", auth):
+            if f['file_name'] not in files or f['id'] > files[f['file_name']]['id']:
+                files[f['file_name']] = f
+    if not files:
+        fail(f'release {args.tag} has no files')
+    for name, f in files.items():
+        if not NAME.match(name):
+            fail(f'the registry has a file named {name!r}: not a plain file name, refused')
+        sha = (f.get('file_sha256') or '').lower()
+        f['sha'] = sha if HEX64.match(sha) else None
+
+    pinned = read_sums(args.sums) if args.sums else {}
+    if args.sums:
+        if not pinned:
+            fail(f'{args.sums}: no sha256 in it')
+        absent = sorted(set(pinned) - set(files))
+        unlisted = sorted(set(files) - set(pinned) - {SUMS})
+        if absent or unlisted:
+            fail(f'release {args.tag} does not match {args.sums} (the file of another release?).'
+                 + (f' Not in the release: {", ".join(absent)}.' if absent else '')
+                 + (f' Not in {args.sums}: {", ".join(unlisted)}.' if unlisted else ''))
+        for name, sha in sorted(pinned.items()):
+            if files[name]['sha'] and files[name]['sha'] != sha:
+                fail(f'{name}: the registry has sha256 {files[name]["sha"]}, {args.sums} has {sha}')
+
+    if args.list:
+        for name in sorted(files):
+            f = files[name]
+            print(f"{f.get('size', '?'):>12}  {f['sha'] or '(no sha256)'}  {name}")
+        if args.sums:
+            print(f"fetch_cerise: the registry's sha256 match {args.sums}")
+        return
+
+    out = args.dir or f'cerise-{args.tag}'
+    try:
+        os.makedirs(out, exist_ok=True)
+    except OSError as e:
+        fail(f'{out}: {e}')
+
+    # SHA256SUMS first: it gives a second sum for each of the others, and must name only files the
+    # package has.
+    sums = {}
+    names = sorted(files, key=lambda n: (n != SUMS, n))
+    for name in names:
+        f = files[name]
+        expected = {s for s in (f['sha'], sums.get(name), pinned.get(name)) if s}
+        if len(expected) > 1:
+            said = ((f['sha'], 'the registry'), (sums.get(name), f"the release's {SUMS}"),
+                    (pinned.get(name), args.sums))
+            fail(f'{name}: ' + ', '.join(f'sha256 {s} in {where}' for s, where in said if s))
+        if not expected and not (name == SUMS and args.sums):   # if so, compared with FILE below
+            fail(f'{name}: the registry gives no sha256 for it'
+                 + (f', and {SUMS} does not list it' if name != SUMS else ': pass --sums'))
+        sha = expected.pop() if expected else None
+        dest = os.path.join(out, name)
+        if sha and os.path.isfile(dest) and sha256_of(dest) == sha:
+            print(f'{name}: already there')
+        else:
+            print(f"{name}: downloading ({f.get('size', '?')} bytes)", flush=True)
+            download(version, name, f.get('size'), sha, dest, auth)
+        if name == SUMS:
+            sums = read_sums(dest)
+            missing = sorted(set(sums) - set(files))
+            if missing:
+                fail(f'{SUMS} lists files the release does not have: {", ".join(missing)}')
+            if args.sums and sums != pinned:
+                os.remove(dest)
+                fail(f"the release's {SUMS} does not say what {args.sums} says")
+    plural = 's' if len(files) > 1 else ''
+    against = f', and match {args.sums}' if args.sums else ''
+    print(f'fetch_cerise: {len(files)} file{plural} of Cerise {args.tag} in {out}, '
+          f'checked{against}')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
