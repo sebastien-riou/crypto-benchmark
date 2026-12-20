@@ -1,0 +1,88 @@
+Performance on the test vectors of BTVG-MLKEM (in thousand cycles).
+Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)
+mlkem-native-fast    , 512 , key-exp , 18.747 , 18.796 , 20.422
+mlkem-native-fast    , 512 , encaps , 20.808 , 20.863 , 22.415
+mlkem-native-fast    , 512 , decaps , 27.403 , 27.472 , 29.122
+mlkem-native-fast    , 512 , decaps-reject , 27.431 , 27.494 , 29.132
+mlkem-native-fast    , 768 , key-exp , 30.571 , 30.699 , 34.640
+mlkem-native-fast    , 768 , encaps , 32.186 , 32.313 , 36.305
+mlkem-native-fast    , 768 , decaps , 41.848 , 41.872 , 45.909
+mlkem-native-fast    , 768 , decaps-reject , 41.809 , 41.868 , 45.885
+mlkem-native-fast    , 1024 , key-exp , 43.060 , 43.376 , 49.466
+mlkem-native-fast    , 1024 , encaps , 45.901 , 46.170 , 50.660
+mlkem-native-fast    , 1024 , decaps , 58.443 , 58.738 , 63.274
+mlkem-native-fast    , 1024 , decaps-reject , 58.442 , 58.742 , 63.267
+(a): Minimum on the best case: no extra SHAKE128 block for the matrix A and few SampleNTT iterations.
+(b): Mean over the average set: keys with the long term average cost of the matrix A.
+(c): Maximum on the worst cases: the most extra SHAKE128 blocks for the matrix A.
+Test vectors of BTVG-MLKEM (https://github.com/sebastien-riou/BTVG-MLKEM):
+ML-KEM-512: mlkem512-n32-h2F3BDE49; best case probability 2^-28.18; worst case 4 extra blocks (tier 1 probability 2^-27.63).
+ML-KEM-768: mlkem768-n42-h523BACDC; best case probability 2^-28.12; worst case 5 extra blocks (tier 1 probability 2^-27.60).
+ML-KEM-1024: mlkem1024-n17-hFD044788; best case probability 2^-28.37; worst case 6 extra blocks (tier 1 probability 2^-28.58).
+decaps-reject: decapsulation of an invalid ciphertext (implicit rejection).
+On the host each test case counts for the fastest of its trials (disturbances only add cycles), in all the 5 launches of the process: the average is the mean of these minima and the worst the slowest one.
+Cycle counter: core cycles counted by the CPU (perf rdpmc) (CYCLE_COUNTS.md).
+Microseconds at the core clock measured at the start of each run: 4454 / 4747 / 4764 MHz.
+Library revision: mlkem-native def37022.
+
+Performance distribution over the trials: first quartile, median, third quartile (in thousand cycles).
+Implementation,Level,Operation,Q1,Median,Q3
+mlkem-native-fast    , 1024 , key-exp , 43.35 , 43.42 , 43.58
+mlkem-native-fast    , 1024 , encaps , 46.12 , 46.20 , 46.35
+mlkem-native-fast    , 1024 , decaps , 58.70 , 58.78 , 58.91
+mlkem-native-fast    , 1024 , decaps-reject , 58.72 , 58.80 , 58.92
+mlkem-native-fast    , 512 , key-exp , 18.89 , 18.94 , 19.12
+mlkem-native-fast    , 512 , encaps , 20.94 , 21.00 , 21.10
+mlkem-native-fast    , 512 , decaps , 27.59 , 27.69 , 27.78
+mlkem-native-fast    , 512 , decaps-reject , 27.60 , 27.68 , 27.78
+mlkem-native-fast    , 768 , key-exp , 30.74 , 30.80 , 30.90
+mlkem-native-fast    , 768 , encaps , 32.36 , 32.43 , 32.52
+mlkem-native-fast    , 768 , decaps , 41.94 , 42.02 , 42.11
+mlkem-native-fast    , 768 , decaps-reject , 41.93 , 42.00 , 42.09
+Over all the trials of the average set of BTVG-MLKEM (the keys of the long-term mean).
+
+Performance on the test vectors of BTVG-MLKEM (in microseconds).
+Implementation,Level,Operation,Best case(a),Average(b),Worst case(c)
+mlkem-native-fast    , 512 , key-exp , 3.935 , 3.946 , 4.287
+mlkem-native-fast    , 512 , encaps , 4.368 , 4.380 , 4.705
+mlkem-native-fast    , 512 , decaps , 5.752 , 5.767 , 6.113
+mlkem-native-fast    , 512 , decaps-reject , 5.758 , 5.772 , 6.115
+mlkem-native-fast    , 768 , key-exp , 6.440 , 6.467 , 7.298
+mlkem-native-fast    , 768 , encaps , 6.781 , 6.807 , 7.648
+mlkem-native-fast    , 768 , decaps , 8.816 , 8.821 , 9.672
+mlkem-native-fast    , 768 , decaps-reject , 8.808 , 8.820 , 9.667
+mlkem-native-fast    , 1024 , key-exp , 9.667 , 9.738 , 11.106
+mlkem-native-fast    , 1024 , encaps , 10.305 , 10.366 , 11.374
+mlkem-native-fast    , 1024 , decaps , 13.121 , 13.187 , 14.206
+mlkem-native-fast    , 1024 , decaps-reject , 13.121 , 13.188 , 14.204
+(a): Minimum on the best case: no extra SHAKE128 block for the matrix A and few SampleNTT iterations.
+(b): Mean over the average set: keys with the long term average cost of the matrix A.
+(c): Maximum on the worst cases: the most extra SHAKE128 blocks for the matrix A.
+Test vectors of BTVG-MLKEM (https://github.com/sebastien-riou/BTVG-MLKEM):
+ML-KEM-512: mlkem512-n32-h2F3BDE49; best case probability 2^-28.18; worst case 4 extra blocks (tier 1 probability 2^-27.63).
+ML-KEM-768: mlkem768-n42-h523BACDC; best case probability 2^-28.12; worst case 5 extra blocks (tier 1 probability 2^-27.60).
+ML-KEM-1024: mlkem1024-n17-hFD044788; best case probability 2^-28.37; worst case 6 extra blocks (tier 1 probability 2^-28.58).
+decaps-reject: decapsulation of an invalid ciphertext (implicit rejection).
+
+Performance distribution over the trials: first quartile, median, third quartile (in microseconds).
+Implementation,Level,Operation,Q1,Median,Q3
+mlkem-native-fast    , 1024 , key-exp ,  9.73 ,  9.75 ,  9.78
+mlkem-native-fast    , 1024 , encaps , 10.36 , 10.37 , 10.40
+mlkem-native-fast    , 1024 , decaps , 13.18 , 13.20 , 13.23
+mlkem-native-fast    , 1024 , decaps-reject , 13.18 , 13.20 , 13.23
+mlkem-native-fast    , 512 , key-exp ,  3.96 ,  3.98 ,  4.01
+mlkem-native-fast    , 512 , encaps ,  4.39 ,  4.41 ,  4.43
+mlkem-native-fast    , 512 , decaps ,  5.79 ,  5.81 ,  5.83
+mlkem-native-fast    , 512 , decaps-reject ,  5.79 ,  5.81 ,  5.83
+mlkem-native-fast    , 768 , key-exp ,  6.47 ,  6.49 ,  6.51
+mlkem-native-fast    , 768 , encaps ,  6.82 ,  6.83 ,  6.85
+mlkem-native-fast    , 768 , decaps ,  8.84 ,  8.85 ,  8.87
+mlkem-native-fast    , 768 , decaps-reject ,  8.83 ,  8.85 ,  8.87
+Over all the trials of the average set of BTVG-MLKEM (the keys of the long-term mean).
+
+Memory footprint for all benchmarked operations (in KiB).
+Implementation,Level,Stack,Heap,Static RAM,Flash
+mlkem-native-fast    , 1024 , 30.87 ,  0.00 ,  0.00 , 53.03 
+mlkem-native-fast    , 512 , 17.68 ,  0.00 ,  0.00 , 68.92 
+mlkem-native-fast    , 768 , 24.30 ,  0.00 ,  0.00 , 50.47 
+

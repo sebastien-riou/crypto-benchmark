@@ -4,16 +4,18 @@ mldsa-native and mlkem-native on one core of a laptop: an AMD Ryzen AI 9 HX PRO 
 `linux-host` board package. Both libraries run with their x86-64 AVX2 code, every goal they have, every parameter
 set of ML-DSA and ML-KEM, on the test vectors of the board rounds.
 
-- **Thousands of cycles, not millions.** ML-KEM-768 decapsulation takes 43.4 thousand cycles (9.0 µs), and an
-  ML-DSA-65 signature 322 thousand cycles on average (68 µs), with the `fast` goals. See
+- **Thousands of cycles, not millions.** ML-KEM-768 decapsulation takes 41.9 thousand cycles (8.8 µs), and an
+  ML-DSA-65 signature 312 thousand cycles on average (67 µs), with the `fast` goals. See
   [The figures and the tables](#the-figures-and-the-tables).
-- **21 to 43 times fewer cycles than the Cortex-M33** of the STM32L552 (the
-  [round of 30 November](../nucleo-l552-20261130/README.md), same library versions): 35 to 43 times for the `fast`
-  goals, 21 to 23 times for ML-DSA `smallram`. Against the U54 of the PolarFire SoC: 13 to 33 times. See
+- **22 to 44 times fewer cycles than the Cortex-M33** of the STM32L552 (the
+  [round of 30 November](../nucleo-l552-20261130/README.md), same library versions): 36 to 44 times for the `fast`
+  goals, 22 to 23 times for ML-DSA `smallram`. Against the U54 of the PolarFire SoC: 13 to 34 times. See
   [Compared with the boards](#compared-with-the-boards).
-- **Less steady than a board.** The figures are core cycles, which do not depend on the clock, but a laptop is not a
-  quiet machine. Two other rounds of the same afternoon gave averages within 4.6 % of these for ML-KEM and within
-  12 % for ML-DSA. See [How steady](#how-steady).
+- **Reproducible within ±0.4 %.** The figures are core cycles, which do not depend on the clock. Ten other rounds
+  of the same code, on the laptop in daily use, kept every average within ±0.34 % of their mean, and this round is
+  within 0.12 % of it. See [How steady](#how-steady).
+
+This round replaces the one of 19 December, whose figures moved by up to 12 % from one round to the next.
 
 ## Libraries
 
@@ -39,9 +41,9 @@ On the host, `-O3`, the backends and the 4-way Keccak are the libraries' own def
 ## How it was measured
 
 - **Machine:** a laptop with an AMD Ryzen AI 9 HX PRO 370, which has 4 Zen 5 cores (up to 5.16 GHz) and 8 Zen 5c
-  cores (up to 3.29 GHz), under Linux 7.0 (Ubuntu), its desktop session running. The benchmark process was pinned to
-  CPU 2, a Zen 5 core (`LEAN_BSP_CPUS=2`). The clock was not fixed: at the start of the runs it was between 4,555 and
-  4,898 MHz.
+  cores (up to 3.29 GHz), under Linux 7.0 (Ubuntu), its desktop session running and in use. The benchmark process
+  was pinned to CPU 2, a Zen 5 core (`LEAN_BSP_CPUS=2`). Nothing else was set up: no `host-bench-prep`, ASLR on, the
+  clock free (between 4,210 and 5,054 MHz at the start of the launches).
 - **Software:** crypto-benchmark is a [lean-bsp](https://github.com/sebastien-riou/lean-bsp) application. The board
   package [lean-bsp-linux-host](https://github.com/sebastien-riou/lean-bsp-linux-host) builds it as a Linux process,
   which `benchmark.py` talks to as it does to a board. The harness is built with GCC 15.2 and `-Os`, the libraries
@@ -49,8 +51,10 @@ On the host, `-O3`, the backends and the 4-way Keccak are the libraries' own def
 - **Time:** core cycles, counted by the CPU and read with `rdpmc` (Linux perf, `kernel.perf_event_paranoid` at 2).
   They do not depend on the clock, as a board's cycles do not. See
   [CYCLE_COUNTS.md](../../CYCLE_COUNTS.md#the-host).
-  - Each operation runs 50 times on each test case, not 5 as on the boards. Each test case counts for the median of
-    its 50 trials: the averages are means of these medians, the worst cases the slowest median.
+  - Each configuration runs as 5 processes in a row (launches), each a fresh copy of the executable, and each
+    operation runs 50 times on each test case in each launch: 250 trials, not 5 as on the boards.
+  - Each test case counts for the fastest of its 250 trials: other work on the machine only adds cycles. The
+    averages are means of these minima, the worst cases the slowest one.
   - The caches are not cleared between trials: each trial runs with the caches as the previous one left them. On
     the boards they are cleared before each trial, except the U54's data cache.
   - The outputs are checked against the test vectors, outside the timed code.
@@ -70,35 +74,37 @@ On the host, `-O3`, the backends and the 4-way Keccak are the libraries' own def
   - ML-KEM: [BTVG-MLKEM](https://github.com/sebastien-riou/BTVG-MLKEM/tree/v0.0.2) 0.0.2: 32, 42 and 17 key pairs
     for ML-KEM-512, -768 and -1024. Each set has a best case, keys whose cost matches the long term average, and
     worst cases, whose matrix A needs 4, 5 and 6 extra SHAKE128 blocks.
-- **Runs:** 9 configurations (library, goal, parameter set), one run each, all with correct outputs, on 19 December
-  2026 between 16:56 and 16:58: 75 seconds for the whole round, builds included. See [How steady](#how-steady) for
-  the rounds that were not published.
+- **Runs:** 9 configurations (library, goal, parameter set), 45 launches, all with correct outputs, on 20 December
+  2026 between 15:30 and 15:33: 2 minutes 20 seconds for the whole round, builds included.
 
 ## How steady
 
-Four rounds were run that afternoon on CPU 2, with the same code. This one is the last.
+The same afternoon, the same code ran ten full rounds on CPU 2: five with `host-bench-prep on` (CPU 2's SMT
+sibling offline, the other tasks and the interrupts moved to the other CPUs) and five without, the machine in use.
 
-- **The third was disturbed, and was not kept.** In its ML-KEM-512 runs, the medians were 18 % above the first
-  quartiles, and the worst-case key of decapsulation read faster than the best case: something else ran on the CPU
-  or its SMT sibling for part of the run. This round was then accepted after a check: in every operation, the
-  fastest ≤ the average ≤ the slowest figure, and for ML-KEM the median within 3 % of the first quartile.
-- **The first two, against this one:**
-  - Averages: within 4.6 % for ML-KEM, within 12 % for ML-DSA. The largest gaps are ML-DSA-87 `fast` in the first
-    round: key generation, signature and verification read 8 to 12 % higher there.
-  - Minima: within 0.7 % for 51 of the 60 figures. The others are ML-DSA-65 and -87 `smallram` (2 to 12 %),
-    ML-DSA-87 `fast` key generation (1.0 %) and ML-KEM-1024 key generation in the second round (6.8 %).
-  - Worst cases: within 16 %, except two ML-DSA `smallram` verifications, whose slowest message read 24 and 32 %
-    apart.
+| Figure | Largest deviation from the mean of the ten rounds | Median deviation |
+|---|---|---|
+| Averages | ±0.34 % | ±0.11 % |
+| Fastest | ±0.46 % | ±0.14 % |
+| Worst cases | ±0.37 % | ±0.15 % |
 
-The `.csv` files also give, for each operation, the quartiles of all its trials (the first quartile, the median
-and the third quartile). For ML-KEM-512 and -1024, the first and third quartiles are within 1.4 % of each other.
-ML-KEM-768's third quartile is 10 to 16 % above its median in every round: this comes from its test vectors, not
-from noise. For ML-DSA key generation and verification, the first and third quartiles are 1 to 19 % of the median
-apart. The quartiles of a signature spread for another reason: the number of attempts differs from message to
-message.
+The five rounds with `host-bench-prep` and the five without were as steady as each other (averages within ±0.26 and
+±0.23 % of their own means). This round, measured afterwards without it, is within 0.12 % of the mean of the ten on
+every average.
 
-For steadier figures: a quiet machine, the SMT sibling of the measured CPU left idle (CPU 14 here), and a fixed
-clock. See [CYCLE_COUNTS.md](../../CYCLE_COUNTS.md#the-host).
+Three things made the round of 19 December move by up to 12 %, and are now handled
+([CYCLE_COUNTS.md](../../CYCLE_COUNTS.md#the-host)):
+- **Where the stack starts in its page,** which Linux randomizes: whole ML-DSA operations moved by up to 18 %. The
+  benchmark now moves the stack pointer to a page boundary first.
+- **Bursts of other work** on the core or its SMT sibling, seconds long, slowed every trial of several test cases by
+  20 to 30 %: each test case now counts for its fastest trial over 5 launches.
+- **The executable's physical pages,** shared by all the launches of a build: two builds of the same bytes differed by
+  2 to 4 % in whole configurations. Each launch now runs a fresh copy of the executable.
+
+The `.csv` files also give, for each operation, the quartiles of all its trials (the first quartile, the median and
+the third quartile): they show the noise that the minima leave out. For ML-KEM and for ML-DSA key generation and
+verification, the first and third quartiles are within 3.1 % of each other. The quartiles of a signature spread for
+another reason: the number of attempts differs from message to message.
 
 ## Compared with the boards
 
@@ -108,27 +114,27 @@ U54 (RV64GC, the [round of 1 December](../mpfs-disco-kit-20261201/README.md)), w
 
 | Library | Goal | Operation | Parameter set | Host (thousand cycles) | STM32L552 (million cycles) | STM32L552 / host | U54 (million cycles) | U54 / host |
 |---|---|---|---|---|---|---|---|---|
-| mldsa-native | `smallram` | Signature | ML-DSA-44 | 650.0 | 14.44 | 22.2 | 9.63 | 14.8 |
-| mldsa-native | `smallram` | Signature | ML-DSA-65 | 1162.6 | 26.64 | 22.9 | 17.46 | 15.0 |
-| mldsa-native | `smallram` | Signature | ML-DSA-87 | 1600.2 | 33.77 | 21.1 | 21.93 | 13.7 |
-| mldsa-native | `fast` | Signature | ML-DSA-44 | 203.4 | 8.20 | 40.3 | 6.42 | 31.6 |
-| mldsa-native | `fast` | Signature | ML-DSA-65 | 322.4 | 12.91 | 40.0 | 10.19 | 31.6 |
-| mldsa-native | `fast` | Signature | ML-DSA-87 | 389.7 | 16.73 | 42.9 | 12.88 | 33.1 |
-| mlkem-native | `fast` | Decapsulation | ML-KEM-512 | 28.0 | 1.01 | 36.1 | 0.80 | 28.5 |
-| mlkem-native | `fast` | Decapsulation | ML-KEM-768 | 43.4 | 1.58 | 36.4 | 1.20 | 27.7 |
-| mlkem-native | `fast` | Decapsulation | ML-KEM-1024 | 59.6 | 2.31 | 38.7 | 1.70 | 28.6 |
+| mldsa-native | `smallram` | Signature | ML-DSA-44 | 623.6 | 14.44 | 23.2 | 9.63 | 15.4 |
+| mldsa-native | `smallram` | Signature | ML-DSA-65 | 1141.7 | 26.64 | 23.3 | 17.46 | 15.3 |
+| mldsa-native | `smallram` | Signature | ML-DSA-87 | 1494.1 | 33.77 | 22.6 | 21.93 | 14.7 |
+| mldsa-native | `fast` | Signature | ML-DSA-44 | 199.4 | 8.20 | 41.1 | 6.42 | 32.2 |
+| mldsa-native | `fast` | Signature | ML-DSA-65 | 312.1 | 12.91 | 41.4 | 10.19 | 32.6 |
+| mldsa-native | `fast` | Signature | ML-DSA-87 | 380.2 | 16.73 | 44.0 | 12.88 | 33.9 |
+| mlkem-native | `fast` | Decapsulation | ML-KEM-512 | 27.5 | 1.01 | 36.8 | 0.80 | 29.0 |
+| mlkem-native | `fast` | Decapsulation | ML-KEM-768 | 41.9 | 1.58 | 37.7 | 1.20 | 28.8 |
+| mlkem-native | `fast` | Decapsulation | ML-KEM-1024 | 58.7 | 2.31 | 39.3 | 1.70 | 29.0 |
 
-Over all the operations, the ratios are 35 to 42 for mlkem-native, 35 to 43 for mldsa-native `fast` and 21 to 23
-for mldsa-native `smallram` against the STM32L552; 25 to 30, 22 to 33, and 13 to 15 against the U54. The board
+Over all the operations, the ratios are 36 to 42 for mlkem-native, 38 to 44 for mldsa-native `fast` and 22 to 23
+for mldsa-native `smallram` against the STM32L552; 25 to 30, 24 to 34, and 13 to 15 against the U54. The board
 figures are built for small code (`-Os`, no vector instructions), and the host's caches are warm: the ratios compare
 a configuration made for each machine, not the CPUs alone.
 
 ## Reading the figures and the tables
 
 - There is one figure and one table per parameter set.
-- Times are in thousands of cycles, in the figures and the tables: the clock moved from run to run, so no single
-  frequency turns them into durations. The `.csv` files also give them in microseconds, each run at the clock
-  measured when it started.
+- Times are in thousands of cycles, in the figures and the tables: the clock moved from launch to launch, so no
+  single frequency turns them into durations. The `.csv` files also give them in microseconds, each configuration
+  at the clock measured when its first launch started.
 - Memory is in KiB. In the figures, RAM is the sum of stack, heap and static RAM.
 - The figures print rounded values, without decimal places from 10. The tables have them in full.
 - In the figures, each column has its own scale from zero: compare bars inside a column of one figure, not across
@@ -138,66 +144,66 @@ a configuration made for each machine, not the CPUs alone.
   average and the slowest of the 100 messages.
 - ML-KEM: in the figures, the bar is the mean over the average keys and the dot is the worst-case key. In the tables,
   each time is given as "average keys / worst-case key". Decapsulating an invalid ciphertext (implicit rejection)
-  takes the same time as a valid one: their averages differ by less than 1 %.
+  takes the same time as a valid one: their averages differ by less than 0.1 %.
 
 ## The figures and the tables
 
 ### ML-DSA-44
 
-![ML-DSA-44 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 650 and 14474, 15, 84. Goal fast: mldsa-native 203 and 3197, 53, 88.](mldsa44.svg)
+![ML-DSA-44 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 624 and 13343, 15, 84. Goal fast: mldsa-native 199 and 3174, 53, 88.](mldsa44.svg)
 
 | Goal | Library | Key generation | Signature, fastest | Signature, average | Signature, slowest | Verification | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `smallram` | mldsa-native | 113.24 | 164.21 | 649.96 | 14473.74 | 114.69 | 11.25 | 0.00 | 3.79 | 84.02 |
-| `fast` | mldsa-native | 66.99 | 92.17 | 203.41 | 3197.35 | 71.36 | 49.23 | 0.00 | 3.80 | 88.06 |
+| `smallram` | mldsa-native | 108.31 | 164.08 | 623.59 | 13343.38 | 111.67 | 11.23 | 0.00 | 3.79 | 84.02 |
+| `fast` | mldsa-native | 66.70 | 91.98 | 199.37 | 3173.95 | 70.01 | 49.24 | 0.00 | 3.80 | 88.06 |
 
 ### ML-DSA-65
 
-![ML-DSA-65 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 1163 and 25215, 19, 91. Goal fast: mldsa-native 322 and 5054, 79, 96.](mldsa65.svg)
+![ML-DSA-65 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 1142 and 25046, 19, 91. Goal fast: mldsa-native 312 and 4843, 79, 96.](mldsa65.svg)
 
 | Goal | Library | Key generation | Signature, fastest | Signature, average | Signature, slowest | Verification | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `smallram` | mldsa-native | 187.02 | 250.27 | 1162.59 | 25214.79 | 195.50 | 13.06 | 0.00 | 5.85 | 90.84 |
-| `fast` | mldsa-native | 125.61 | 142.90 | 322.35 | 5053.54 | 117.36 | 73.26 | 0.00 | 5.86 | 96.19 |
+| `smallram` | mldsa-native | 185.33 | 249.78 | 1141.73 | 25046.11 | 187.48 | 13.08 | 0.00 | 5.85 | 90.84 |
+| `fast` | mldsa-native | 113.03 | 142.60 | 312.13 | 4842.89 | 113.85 | 73.27 | 0.00 | 5.86 | 96.19 |
 
 ### ML-DSA-87
 
-![ML-DSA-87 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 1600 and 34037, 23, 82. Goal fast: mldsa-native 390 and 4807, 118, 87.](mldsa87.svg)
+![ML-DSA-87 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: signature in thousands of cycles (average, then the slowest message), RAM in KiB, flash in KiB. Goal smallram: mldsa-native 1494 and 31361, 23, 82. Goal fast: mldsa-native 380 and 4767, 118, 87.](mldsa87.svg)
 
 | Goal | Library | Key generation | Signature, fastest | Signature, average | Signature, slowest | Verification | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `smallram` | mldsa-native | 336.33 | 414.90 | 1600.15 | 34036.98 | 342.86 | 15.30 | 0.00 | 7.32 | 82.42 |
-| `fast` | mldsa-native | 183.49 | 220.45 | 389.70 | 4807.06 | 183.33 | 110.37 | 0.00 | 7.33 | 87.09 |
+| `smallram` | mldsa-native | 326.47 | 415.47 | 1494.12 | 31361.21 | 325.16 | 15.30 | 0.00 | 7.32 | 82.42 |
+| `fast` | mldsa-native | 181.12 | 221.08 | 380.17 | 4767.05 | 179.78 | 110.37 | 0.00 | 7.33 | 87.09 |
 
 ### ML-KEM-512
 
-![ML-KEM-512 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 28 and 32, 18, 69.](mlkem512.svg)
+![ML-KEM-512 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 27 and 29, 18, 69.](mlkem512.svg)
 
 | Goal | Library | Key generation | Encapsulation | Decapsulation | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|
-| `fast` | mlkem-native | 19.073 / 20.640 | 21.089 / 22.530 | 28.010 / 31.852 | 17.70 | 0.00 | 0.00 | 68.92 |
+| `fast` | mlkem-native | 18.796 / 20.422 | 20.863 / 22.415 | 27.472 / 29.122 | 17.68 | 0.00 | 0.00 | 68.92 |
 
 ### ML-KEM-768
 
-![ML-KEM-768 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 43 and 46, 24, 50.](mlkem768.svg)
+![ML-KEM-768 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 42 and 46, 24, 50.](mlkem768.svg)
 
 | Goal | Library | Key generation | Encapsulation | Decapsulation | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|
-| `fast` | mlkem-native | 31.574 / 34.731 | 33.917 / 36.383 | 43.448 / 46.053 | 24.32 | 0.00 | 0.00 | 50.47 |
+| `fast` | mlkem-native | 30.699 / 34.640 | 32.313 / 36.305 | 41.872 / 45.909 | 24.30 | 0.00 | 0.00 | 50.47 |
 
 ### ML-KEM-1024
 
-![ML-KEM-1024 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 60 and 64, 31, 53.](mlkem1024.svg)
+![ML-KEM-1024 on the AMD Ryzen AI 9 HX PRO 370 (one core). For each library: decapsulation in thousands of cycles (average keys, then the worst-case key), RAM in KiB, flash in KiB. Goal fast: mlkem-native 59 and 63, 31, 53.](mlkem1024.svg)
 
 | Goal | Library | Key generation | Encapsulation | Decapsulation | Stack | Heap | Static RAM | Flash |
 |---|---|---|---|---|---|---|---|---|
-| `fast` | mlkem-native | 43.394 / 49.550 | 46.278 / 50.810 | 59.591 / 63.733 | 30.88 | 0.00 | 0.00 | 53.06 |
+| `fast` | mlkem-native | 43.376 / 49.466 | 46.170 / 50.660 | 58.738 / 63.274 | 30.87 | 0.00 | 0.00 | 53.03 |
 
 ## Versions
 
 | Component | This round | `./initial-setup` gives |
 |---|---|---|
-| [crypto-benchmark](https://github.com/sebastien-riou/crypto-benchmark) | commit `c67b612`; `versions.txt` says `-dirty` for changes outside the code (editor settings, the main README) | this repository |
+| [crypto-benchmark](https://github.com/sebastien-riou/crypto-benchmark) | commit `ae83815` | this repository |
 | [lean-benchmark](https://github.com/sebastien-riou/lean-benchmark) | tag `v0.0.19`, commit `5bb3c3b87ef10c56952da93cb3a10f775dc33826` | `v0.0.19` |
 | [lean-bsp](https://github.com/sebastien-riou/lean-bsp) | commit `aa1adfa86d696faee1f943aa8ca4d3aa38e207af` (contract 1.9) | the same |
 | [lean-bsp-linux-host](https://github.com/sebastien-riou/lean-bsp-linux-host), the board package | commit `c7671eb861b73db0a1582957e42b15eb6fa46063` | the same |
@@ -224,21 +230,23 @@ Without that last line, the board package counts cycles another way (the TSC sca
 the results: see [CYCLE_COUNTS.md](../../CYCLE_COUNTS.md#the-host). `sudo sysctl kernel.perf_event_paranoid=4`
 restores Ubuntu's default afterwards.
 
-Then one command measures everything again and rebuilds the tables and the figures of this folder, in about a
-minute. Choose a fast core for `LEAN_BSP_CPUS` (`lscpu -e` lists them):
+Then one command measures everything again and rebuilds the tables and the figures of this folder, in about two
+and a half minutes. Choose a fast core for `LEAN_BSP_CPUS` (`lscpu -e` lists them):
 
 ````
 LEAN_BSP_CPUS=2 pipenv run python benchmark.py --hw-platform linux-host --cores native \
-    --lib mldsa-native mlkem-native --algo mldsa mlkem --out results/linux-host-20261219 --keep-going
-git diff --stat results/linux-host-20261219
+    --lib mldsa-native mlkem-native --algo mldsa mlkem --out results/linux-host-20261220 --keep-going
+git diff --stat results/linux-host-20261220
 ````
 
-- `--out` gathers the run's result files and executables in `results/linux-host-20261219/data`, which git ignores,
+- `--out` gathers the run's result files and executables in `results/linux-host-20261220/data`, which git ignores,
   then writes the tables, the figures, `tables.md` (the figures and tables of this page, in Markdown) and
   `versions.txt`. See [Long runs and publishing a round](../../BENCHMARKING.md#long-runs-and-publishing-a-round).
+- On a busier machine, `sudo ./host-bench-prep on --cpu 2` before and `sudo ./host-bench-prep off` after leave the
+  core to the benchmark; it was not needed here.
 - On another machine, the figures are that machine's, and the chip in the figures' titles is its CPU.
 - `--dry-run` lists the runs without making them; `--tables-only` rebuilds the tables and the figures from
-  `results/linux-host-20261219/data`.
+  `results/linux-host-20261220/data`.
 
 ## Files
 

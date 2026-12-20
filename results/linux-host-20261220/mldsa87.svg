@@ -17,9 +17,9 @@
 <line x1="522.3" y1="84" x2="522.3" y2="108" stroke="#c3c2b7" stroke-width="1"/>
 <text x="75.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
 <path d="M85.5,90.0 H182.4 A4.0,4.0 0 0 1 186.4,94.0 V98.0 A4.0,4.0 0 0 1 182.4,102.0 H85.5 Z" fill="#2a78d6"/>
-<text x="193.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">1600</text>
+<text x="193.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">1494</text>
 <path d="M236.1,90.0 H326.4 A4.0,4.0 0 0 1 330.4,94.0 V98.0 A4.0,4.0 0 0 1 326.4,102.0 H236.1 Z" fill="#2a78d6"/>
-<text x="337.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">34037</text>
+<text x="337.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">31361</text>
 <path d="M386.7,90.0 H400.5 A4.0,4.0 0 0 1 404.5,94.0 V98.0 A4.0,4.0 0 0 1 400.5,102.0 H386.7 Z" fill="#2a78d6"/>
 <text x="411.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">23</text>
 <path d="M522.3,90.0 H602.9 A4.0,4.0 0 0 1 606.9,94.0 V98.0 A4.0,4.0 0 0 1 602.9,102.0 H522.3 Z" fill="#2a78d6"/>
@@ -31,10 +31,10 @@
 <line x1="386.7" y1="140" x2="386.7" y2="164" stroke="#c3c2b7" stroke-width="1"/>
 <line x1="522.3" y1="140" x2="522.3" y2="164" stroke="#c3c2b7" stroke-width="1"/>
 <text x="75.5" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
-<path d="M85.5,146.0 H106.1 A4.0,4.0 0 0 1 110.1,150.0 V154.0 A4.0,4.0 0 0 1 106.1,158.0 H85.5 Z" fill="#2a78d6"/>
-<text x="117.1" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">390</text>
-<path d="M236.1,146.0 H245.4 A4.0,4.0 0 0 1 249.4,150.0 V154.0 A4.0,4.0 0 0 1 245.4,158.0 H236.1 Z" fill="#2a78d6"/>
-<text x="256.4" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">4807</text>
+<path d="M85.5,146.0 H107.2 A4.0,4.0 0 0 1 111.2,150.0 V154.0 A4.0,4.0 0 0 1 107.2,158.0 H85.5 Z" fill="#2a78d6"/>
+<text x="118.2" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">380</text>
+<path d="M236.1,146.0 H246.4 A4.0,4.0 0 0 1 250.4,150.0 V154.0 A4.0,4.0 0 0 1 246.4,158.0 H236.1 Z" fill="#2a78d6"/>
+<text x="257.4" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">4767</text>
 <path d="M386.7,146.0 H475.3 A4.0,4.0 0 0 1 479.3,150.0 V154.0 A4.0,4.0 0 0 1 475.3,158.0 H386.7 Z" fill="#2a78d6"/>
 <text x="486.3" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">118</text>
 <path d="M522.3,146.0 H607.7 A4.0,4.0 0 0 1 611.7,150.0 V154.0 A4.0,4.0 0 0 1 607.7,158.0 H522.3 Z" fill="#2a78d6"/>

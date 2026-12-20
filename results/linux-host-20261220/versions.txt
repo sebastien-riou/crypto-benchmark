@@ -1,6 +1,6 @@
-command: python3 benchmark.py --hw-platform linux-host --cores native --lib mldsa-native mlkem-native --algo mldsa mlkem --out results/linux-host-20261219 --keep-going
-date: 2026-12-19 16:57 +0100
-crypto-benchmark: v0.0.20-27-gc67b612-dirty, commit c67b6126878aafc305326cf829e57b279d86c34d
+command: python3 benchmark.py --hw-platform linux-host --cores native --lib mldsa-native mlkem-native --algo mldsa mlkem --out results/linux-host-20261220 --keep-going
+date: 2026-12-20 15:32 +0100
+crypto-benchmark: v0.0.20-33-gae83815, commit ae838151a0c0398bc824eeb545c95951545841d4
 lean-benchmark: v0.0.19
 libraries (revision, "+": with local changes):
   mldsa-native: ea97cc79

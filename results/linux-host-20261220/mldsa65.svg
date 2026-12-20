@@ -17,11 +17,11 @@
 <line x1="522.3" y1="84" x2="522.3" y2="108" stroke="#c3c2b7" stroke-width="1"/>
 <text x="75.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
 <path d="M85.5,90.0 H182.4 A4.0,4.0 0 0 1 186.4,94.0 V98.0 A4.0,4.0 0 0 1 182.4,102.0 H85.5 Z" fill="#2a78d6"/>
-<text x="193.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">1163</text>
+<text x="193.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">1142</text>
 <path d="M236.1,90.0 H326.4 A4.0,4.0 0 0 1 330.4,94.0 V98.0 A4.0,4.0 0 0 1 326.4,102.0 H236.1 Z" fill="#2a78d6"/>
-<text x="337.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">25215</text>
-<path d="M386.7,90.0 H406.4 A4.0,4.0 0 0 1 410.4,94.0 V98.0 A4.0,4.0 0 0 1 406.4,102.0 H386.7 Z" fill="#2a78d6"/>
-<text x="417.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">19</text>
+<text x="337.4" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">25046</text>
+<path d="M386.7,90.0 H406.5 A4.0,4.0 0 0 1 410.5,94.0 V98.0 A4.0,4.0 0 0 1 406.5,102.0 H386.7 Z" fill="#2a78d6"/>
+<text x="417.5" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">19</text>
 <path d="M522.3,90.0 H602.7 A4.0,4.0 0 0 1 606.7,94.0 V98.0 A4.0,4.0 0 0 1 602.7,102.0 H522.3 Z" fill="#2a78d6"/>
 <text x="613.7" y="100.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">91</text>
 <text x="0.0" y="133.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="bold">fast</text>
@@ -31,10 +31,10 @@
 <line x1="386.7" y1="140" x2="386.7" y2="164" stroke="#c3c2b7" stroke-width="1"/>
 <line x1="522.3" y1="140" x2="522.3" y2="164" stroke="#c3c2b7" stroke-width="1"/>
 <text x="75.5" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="end" font-weight="normal">mldsa-native</text>
-<path d="M85.5,146.0 H109.5 A4.0,4.0 0 0 1 113.5,150.0 V154.0 A4.0,4.0 0 0 1 109.5,158.0 H85.5 Z" fill="#2a78d6"/>
-<text x="120.5" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">322</text>
-<path d="M236.1,146.0 H251.0 A4.0,4.0 0 0 1 255.0,150.0 V154.0 A4.0,4.0 0 0 1 251.0,158.0 H236.1 Z" fill="#2a78d6"/>
-<text x="262.0" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">5054</text>
+<path d="M85.5,146.0 H109.1 A4.0,4.0 0 0 1 113.1,150.0 V154.0 A4.0,4.0 0 0 1 109.1,158.0 H85.5 Z" fill="#2a78d6"/>
+<text x="120.1" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">312</text>
+<path d="M236.1,146.0 H250.3 A4.0,4.0 0 0 1 254.3,150.0 V154.0 A4.0,4.0 0 0 1 250.3,158.0 H236.1 Z" fill="#2a78d6"/>
+<text x="261.3" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">4843</text>
 <path d="M386.7,146.0 H482.0 A4.0,4.0 0 0 1 486.0,150.0 V154.0 A4.0,4.0 0 0 1 482.0,158.0 H386.7 Z" fill="#2a78d6"/>
 <text x="493.0" y="156.0" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#52514e" text-anchor="start" font-weight="normal">79</text>
 <path d="M522.3,146.0 H607.7 A4.0,4.0 0 0 1 611.7,150.0 V154.0 A4.0,4.0 0 0 1 607.7,158.0 H522.3 Z" fill="#2a78d6"/>
