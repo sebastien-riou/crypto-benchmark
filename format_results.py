@@ -402,11 +402,14 @@ def select_latest_runs(result_files, root):
     supersede a run on those of BTVG-MLKEM, nor the reverse (main reports one
     kind or the other).
     """
-    latest = {}
+    latest, batches = {}, {}
     for p in result_files:
         with open(os.path.join(root,p),'rb') as f:
             data = pickle.load(f)
         info = run_info(data)
+        # the launches of one firmware (benchmark.py, tag_launches) are one run: the batch's file names
+        batch = data.get('launch', {}).get('batch', p)
+        batches.setdefault(batch, []).append(p)
         # a goal built with options (goal_opts) is another configuration than the goal itself
         key = (info['hw_platform'],
                run_cores(info),
@@ -417,14 +420,37 @@ def select_latest_runs(result_files, root):
                mlkem_sanity_run(info))
         ts = run_timestamp(p,data)
         if key not in latest or ts > latest[key][0]:
-            latest[key] = (ts,p)
-    selected = set(p for ts,p in latest.values())
+            latest[key] = (ts,batch)
+    selected = set(p for ts,batch in latest.values() for p in batches[batch])
     superseded = sorted(set(result_files) - selected)
     for p in superseded:
         logging.debug(f'ignoring {p}: superseded by a more recent run')
     if superseded:
         logging.info(f'using {len(selected)} result files, {len(superseded)} superseded by more recent runs')
-    return sorted(selected)
+    return sorted(tuple(sorted(batches[batch])) for ts,batch in latest.values())
+
+def merge_launches(paths, root):
+    """The data of one run: of its one result file, or of the launches of a batch (select_latest_runs) as one, each
+    record with the trials of all the launches (the same firmware: the same records, in the same order). The host
+    counts each test case for its fastest trial: over the launches, it is the fastest of all. 'launch parts' keeps
+    each launch's data (their counters, info and end info)."""
+    parts = []
+    for p in paths:
+        with open(os.path.join(root,p),'rb') as f:
+            parts.append(pickle.load(f))
+    if len(parts) == 1:
+        return parts[0]
+    merged = dict(parts[0])
+    merged['results'] = [dict(r, data=list(r['data'])) for r in parts[0]['results']]
+    for p, part in zip(paths[1:], parts[1:]):
+        if len(part['results']) != len(merged['results']):
+            raise RuntimeError(f'{p}: {len(part["results"])} records, not {len(merged["results"])} as {paths[0]}')
+        for r, other in zip(merged['results'], part['results']):
+            if r['setup info'] != other['setup info'] or r.get('case_index') != other.get('case_index'):
+                raise RuntimeError(f'{p}: its records are not those of {paths[0]}')
+            r['data'].extend(other['data'])
+    merged['launch parts'] = parts
+    return merged
 
 def main(args_target,args_algo,format,*,
          root='.',
@@ -442,6 +468,7 @@ def main(args_target,args_algo,format,*,
     host_counters = {}
     host_mhz = {}
     host_drift = set()
+    host_launches = set() # the number of launches of the process the host's runs have (benchmark.py, tag_launches)
     libs = {}
     wraps_corrected = set() # rows whose reading the host corrected for cycle counter wraps (notes)
     wraps_ambiguous = set()
@@ -535,192 +562,194 @@ def main(args_target,args_algo,format,*,
     #get perf results
     result_files = select_latest_runs(glob.glob('*.pickle',root_dir=root), root)
     hw_platforms = {}
-    for p in result_files:
-        with open(os.path.join(root,p),'rb') as f:
-            data = pickle.load(f)
-            results = data['results']
-            info = run_info(data)
-            # the target is a core set: one core (its software target) or several
-            target = run_cores(info)
-            if target != args_target:
-                continue
-            hw_platform = info['hw_platform']
-            if args_hw_platform and args_hw_platform != hw_platform:
-                continue
-            hw_platforms[hw_platform] = p
-            logging.debug(info)
-            algo = info['algo']
-            if args_algo != algo:
-                logging.debug(f'ignoring algo {algo}')
-                continue
-            lib,goal = info_to_lib_and_goal_name(info)
-            if lib not in lib_names:
-                logging.debug(f'ignoring lib {lib}')
-                continue
-            logging.debug(f"info['impl_name']={info['impl_name']}")
-            full_name = f'{lib}-{goal}'
-            logging.debug(f'adding perf data for {full_name}')
-            pset = info['pset']
+    for paths in result_files:
+        p = paths[0]
+        data = merge_launches(paths, root)
+        results = data['results']
+        info = run_info(data)
+        # the target is a core set: one core (its software target) or several
+        target = run_cores(info)
+        if target != args_target:
+            continue
+        hw_platform = info['hw_platform']
+        if args_hw_platform and args_hw_platform != hw_platform:
+            continue
+        hw_platforms[hw_platform] = p
+        logging.debug(info)
+        algo = info['algo']
+        if args_algo != algo:
+            logging.debug(f'ignoring algo {algo}')
+            continue
+        lib,goal = info_to_lib_and_goal_name(info)
+        if lib not in lib_names:
+            logging.debug(f'ignoring lib {lib}')
+            continue
+        logging.debug(f"info['impl_name']={info['impl_name']}")
+        full_name = f'{lib}-{goal}'
+        logging.debug(f'adding perf data for {full_name}')
+        pset = info['pset']
 
-            if args_pset and pset not in args_pset:
-                logging.debug(f'ignoring pset {pset}')
+        if args_pset and pset not in args_pset:
+            logging.debug(f'ignoring pset {pset}')
+            continue
+        if goals_module.is_custom(goal):
+            customs[full_name] = (lib, info['goal'], info['goal_opts'])
+        if info.get('lib_rev'):
+            lib_revs.setdefault(lib, set()).add(info['lib_rev'])
+            run_revs[(full_name,pset)] = (lib, info['lib_rev'])
+
+        # ML-KEM: the runs on the test vectors of BTVG-MLKEM, or with args_sanity_tv the others (see mlkem_tv_record)
+        tv_record = None
+        if algo == 'mlkem':
+            if mlkem_sanity_run(info) != args_sanity_tv:
+                logging.debug(f'ignoring {p}: ML-KEM test vectors {info.get("tv_name")}, sanity check set: {not args_sanity_tv}')
                 continue
-            if goals_module.is_custom(goal):
-                customs[full_name] = (lib, info['goal'], info['goal_opts'])
-            if info.get('lib_rev'):
-                lib_revs.setdefault(lib, set()).add(info['lib_rev'])
-                run_revs[(full_name,pset)] = (lib, info['lib_rev'])
+            tv_record = mlkem_tv_record(info['tv_name'])
+            tv_names[(full_name,pset)] = info['tv_name']
 
-            # ML-KEM: the runs on the test vectors of BTVG-MLKEM, or with args_sanity_tv the others (see mlkem_tv_record)
-            tv_record = None
-            if algo == 'mlkem':
-                if mlkem_sanity_run(info) != args_sanity_tv:
-                    logging.debug(f'ignoring {p}: ML-KEM test vectors {info.get("tv_name")}, sanity check set: {not args_sanity_tv}')
-                    continue
-                tv_record = mlkem_tv_record(info['tv_name'])
-                tv_names[(full_name,pset)] = info['tv_name']
-
-            if args_target == 'native':
-                method = info.get('cycle_counter', 'ns')
-                host_counters[(full_name,pset)] = method
-                hz = data.get('counter', {}).get('hz', 0)
-                if method in HOST_CORE_CYCLES and not hz:
-                    raise RuntimeError(f'{p}: counter {method} without its rate: microseconds cannot be derived')
-                host_mhz[(full_name,pset)] = hz/1e6
-                if method == 'tsc+addchain':
-                    end = data.get('end info', [])
+        if args_target == 'native':
+            host_launches.add(len(data.get('launch parts', [data])))
+            method = info.get('cycle_counter', 'ns')
+            host_counters[(full_name,pset)] = method
+            hz = data.get('counter', {}).get('hz', 0)
+            if method in HOST_CORE_CYCLES and not hz:
+                raise RuntimeError(f'{p}: counter {method} without its rate: microseconds cannot be derived')
+            host_mhz[(full_name,pset)] = hz/1e6
+            if method == 'tsc+addchain':
+                for part in data.get('launch parts', [data]):  # each launch of a batch has its own ratios
+                    end = part.get('end info', [])
                     end = dict(zip(end[::2], end[1::2]))
-                    start_ratio = float(info['cycles_per_tsc_tick'])
+                    start_ratio = float(run_info(part)['cycles_per_tsc_tick'])
                     end_ratio = float(end.get('cycles_per_tsc_tick', 'nan'))
                     if not abs(end_ratio/start_ratio - 1) <= HOST_RATIO_DRIFT: # nan (no end ratio) too
                         host_drift.add(f'{full_name} {pset} ({start_ratio:.4f} then {end_ratio:.4f})')
 
-            if full_name not in libs:
-                libs[full_name] = {}
-            if pset not in libs[full_name]:
-                libs[full_name][pset] = {}
+        if full_name not in libs:
+            libs[full_name] = {}
+        if pset not in libs[full_name]:
+            libs[full_name][pset] = {}
 
-            consolidated = {}
-            for r in results:
-                info=r['setup info']
-                case_index=r.get('case_index',0)
-                # a counter wrap the host found during the run (lean-benchmark's lean_benchmark.py, since v0.0.17):
-                # its corrected reading, and the row is listed in a note
-                cycles = [t.get('cycles corrected', t['cycles']) for t in r['data']]
-                corrected = any('cycles corrected' in t for t in r['data'])
-                ambiguous = any('counter wraps' in t and t['counter wraps'] is None for t in r['data'])
-                min_cycles = min(cycles)
-                # the host: a test case's figure, for the worst and for the average (the mean over the test cases),
-                # is the median of its trials, not their maximum or mean, which there carry noise (interrupts, clock
-                # changes), all the more with its 50 trials
-                if args_target == 'native':
-                    max_cycles = ave_cycles = statistics.median(cycles)
+        consolidated = {}
+        for r in results:
+            info=r['setup info']
+            case_index=r.get('case_index',0)
+            # a counter wrap the host found during the run (lean-benchmark's lean_benchmark.py, since v0.0.17):
+            # its corrected reading, and the row is listed in a note
+            cycles = [t.get('cycles corrected', t['cycles']) for t in r['data']]
+            corrected = any('cycles corrected' in t for t in r['data'])
+            ambiguous = any('counter wraps' in t and t['counter wraps'] is None for t in r['data'])
+            min_cycles = min(cycles)
+            # the host: a test case's figure, for the worst and for the average (the mean over the test cases),
+            # is the fastest of its trials. There, disturbances (interrupts, other processes, the SMT sibling) only
+            # add cycles, so the minimum reproduces where the median, the mean and the maximum follow the noise
+            if args_target == 'native':
+                max_cycles = ave_cycles = min_cycles
+            else:
+                max_cycles = max(cycles)
+                ave_cycles = math.ceil(sum(cycles)/len(cycles))
+            stack_sizes = get_field(r['data'],'stack size')
+            max_stack = max(stack_sizes)
+            try:
+                heap_sizes = get_field(r['data'],'heap size')
+                max_heap = max(heap_sizes)
+            except:
+                max_heap = 0
+                heap_reported = False
+            key = f'{info['dut name']}-{info['args setup name']}'
+            if max_heap == 2**64-1:
+                # common/lbmk_heap.c: more live blocks than its table holds, the figure is unknown
+                raise RuntimeError(f'{p}: {key}: heap use unknown, more live blocks than LBMK_HEAP_MAX_BLOCKS (common/lbmk_heap.c)')
+            if key not in consolidated:
+                consolidated[key]={'dut':info['dut name'], 'setup':info['args setup name'], 'data':[]}
+            role = None
+            if tv_record:
+                if case_index >= len(tv_record['cases']):
+                    raise RuntimeError(f'{p}: test case {case_index} is not in {tv_record["name"]}')
+                role = tv_record['cases'][case_index]['role']
+            consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role,'trials':cycles,
+                                              'corrected':corrected,'ambiguous':ambiguous})
+        # stack and heap of the parameter set: the most any operation uses. The heap figure of an operation is
+        # the most it had allocated at one time (common/lbmk_heap.c), so they do not add up.
+        ms = 0
+        max_heap_all = 0
+        for key,value in consolidated.items():
+            val = value['data']
+            if tv_record:
+                # BTVG-MLKEM: minimum on the best case, mean over the average set, maximum on the worst cases
+                # a set without a best or worst case (the stream harness's single key): the average set's
+                # minimum or maximum instead
+                record_roles = {c['role'] for c in tv_record['cases']}
+                by_role = {role:[v for v in val if v['role'] == role] for role in ('best','average','worst')}
+                for role,v in by_role.items():
+                    if role in record_roles and not v:
+                        raise RuntimeError(f'{p}: {key} has no result for the {role} case(s) of {tv_record["name"]}')
+                min_cycles = min([v['min_cycles'] for v in by_role['best' if by_role['best'] else 'average']])
+                max_cycles = max([v['max_cycles'] for v in by_role['worst' if by_role['worst'] else 'average']])
+                ave_cycles = math.ceil(sum([v['ave_cycles'] for v in by_role['average']])/len(by_role['average']))
+                quartile_trials = [t for v in by_role['average'] for t in v['trials']]
+            else:
+                min_cycles = min([v['min_cycles'] for v in val])
+                max_cycles = max([v['max_cycles'] for v in val])
+                ave_cycles = math.ceil(sum([v['ave_cycles'] for v in val])/len(val))
+                quartile_trials = [t for v in val for t in v['trials']]
+            # the host's distribution table (gen_csv_perf_distribution): quartiles over every trial of the test
+            # cases the average comes from
+            q1, median, q3 = (statistics.quantiles(quartile_trials, n=4, method='inclusive')
+                              if len(quartile_trials) > 1 else quartile_trials * 3)
+            max_stack = max([v['max_stack'] for v in val])
+            max_heap = max([v['max_heap'] for v in val])
+            try:
+                special_case_algo = True
+                match algo:
+                    case 'mldsa':
+                        setup_to_report = {
+                            'mldsa_gen_key':'key-exp',
+                            'mldsa_sign69':'sign',
+                            'mldsa_verify69':'verify',
+                            'mldsa_sign10K':'sign 10K',
+                            'mldsa_verify10K':'verify 10K',
+                            'mldsa_sign1M':'sign 1M',
+                            'mldsa_verify1M':'verify 1M',
+                            # libraries with prepared keys only (DSA_PREPARED_KEYS)
+                            'mldsa_sk_prepare':'sk-prepare',
+                            'mldsa_pk_prepare':'pk-prepare',
+                            'mldsa_sign_prepared69':'sign-prepared',
+                            'mldsa_verify_prepared69':'verify-prepared',
+                            'mldsa_sign_prepared10K':'sign-prepared 10K',
+                            'mldsa_verify_prepared10K':'verify-prepared 10K',
+                            'mldsa_sign_prepared1M':'sign-prepared 1M',
+                            'mldsa_verify_prepared1M':'verify-prepared 1M',
+                        }
+                    case 'mlkem':
+                        setup_to_report = {
+                            'mlkem_keygen':'key-exp',
+                            'mlkem_encaps':'encaps',
+                            'mlkem_decaps':'decaps',
+                            'mlkem_decaps_reject':'decaps-reject',
+                        }
+                    case _:
+                        special_case_algo=False
+                if special_case_algo:
+                    operation = setup_to_report[value['setup']]
                 else:
-                    max_cycles = max(cycles)
-                    ave_cycles = math.ceil(sum(cycles)/len(cycles))
-                stack_sizes = get_field(r['data'],'stack size')
-                max_stack = max(stack_sizes)
-                try:
-                    heap_sizes = get_field(r['data'],'heap size')
-                    max_heap = max(heap_sizes)
-                except:
-                    max_heap = 0
-                    heap_reported = False
-                key = f'{info['dut name']}-{info['args setup name']}'
-                if max_heap == 2**64-1:
-                    # common/lbmk_heap.c: more live blocks than its table holds, the figure is unknown
-                    raise RuntimeError(f'{p}: {key}: heap use unknown, more live blocks than LBMK_HEAP_MAX_BLOCKS (common/lbmk_heap.c)')
-                if key not in consolidated:
-                    consolidated[key]={'dut':info['dut name'], 'setup':info['args setup name'], 'data':[]}
-                role = None
-                if tv_record:
-                    if case_index >= len(tv_record['cases']):
-                        raise RuntimeError(f'{p}: test case {case_index} is not in {tv_record["name"]}')
-                    role = tv_record['cases'][case_index]['role']
-                consolidated[key]['data'].append({'min_cycles':min_cycles,'max_cycles':max_cycles,'ave_cycles':ave_cycles,'max_stack':max_stack,'max_heap':max_heap,'role':role,'trials':cycles,
-                                                  'corrected':corrected,'ambiguous':ambiguous})
-            # stack and heap of the parameter set: the most any operation uses. The heap figure of an operation is
-            # the most it had allocated at one time (common/lbmk_heap.c), so they do not add up.
-            ms = 0
-            max_heap_all = 0
-            for key,value in consolidated.items():
-                val = value['data']
-                if tv_record:
-                    # BTVG-MLKEM: minimum on the best case, mean over the average set, maximum on the worst cases
-                    # a set without a best or worst case (the stream harness's single key): the average set's
-                    # minimum or maximum instead
-                    record_roles = {c['role'] for c in tv_record['cases']}
-                    by_role = {role:[v for v in val if v['role'] == role] for role in ('best','average','worst')}
-                    for role,v in by_role.items():
-                        if role in record_roles and not v:
-                            raise RuntimeError(f'{p}: {key} has no result for the {role} case(s) of {tv_record["name"]}')
-                    min_cycles = min([v['min_cycles'] for v in by_role['best' if by_role['best'] else 'average']])
-                    max_cycles = max([v['max_cycles'] for v in by_role['worst' if by_role['worst'] else 'average']])
-                    ave_cycles = math.ceil(sum([v['ave_cycles'] for v in by_role['average']])/len(by_role['average']))
-                    quartile_trials = [t for v in by_role['average'] for t in v['trials']]
-                else:
-                    min_cycles = min([v['min_cycles'] for v in val])
-                    max_cycles = max([v['max_cycles'] for v in val])
-                    ave_cycles = math.ceil(sum([v['ave_cycles'] for v in val])/len(val))
-                    quartile_trials = [t for v in val for t in v['trials']]
-                # the host's distribution table (gen_csv_perf_distribution): quartiles over every trial of the test
-                # cases the average comes from
-                q1, median, q3 = (statistics.quantiles(quartile_trials, n=4, method='inclusive')
-                                  if len(quartile_trials) > 1 else quartile_trials * 3)
-                max_stack = max([v['max_stack'] for v in val])
-                max_heap = max([v['max_heap'] for v in val])
-                try:
-                    special_case_algo = True
-                    match algo:
-                        case 'mldsa':
-                            setup_to_report = {
-                                'mldsa_gen_key':'key-exp',
-                                'mldsa_sign69':'sign',
-                                'mldsa_verify69':'verify',
-                                'mldsa_sign10K':'sign 10K',
-                                'mldsa_verify10K':'verify 10K',
-                                'mldsa_sign1M':'sign 1M',
-                                'mldsa_verify1M':'verify 1M',
-                                # libraries with prepared keys only (DSA_PREPARED_KEYS)
-                                'mldsa_sk_prepare':'sk-prepare',
-                                'mldsa_pk_prepare':'pk-prepare',
-                                'mldsa_sign_prepared69':'sign-prepared',
-                                'mldsa_verify_prepared69':'verify-prepared',
-                                'mldsa_sign_prepared10K':'sign-prepared 10K',
-                                'mldsa_verify_prepared10K':'verify-prepared 10K',
-                                'mldsa_sign_prepared1M':'sign-prepared 1M',
-                                'mldsa_verify_prepared1M':'verify-prepared 1M',
+                    operation = value['setup']
+                if any(v['corrected'] for v in val):
+                    wraps_corrected.add(f'{full_name} {pset} {operation}')
+                if any(v['ambiguous'] for v in val):
+                    wraps_ambiguous.add(f'{full_name} {pset} {operation}')
+                libs[full_name][pset][operation] = {
+                            'min_cycles':min_cycles,
+                            'max_cycles':max_cycles,
+                            'ave_cycles':ave_cycles,
+                            'q1':q1, 'median':median, 'q3':q3,
                             }
-                        case 'mlkem':
-                            setup_to_report = {
-                                'mlkem_keygen':'key-exp',
-                                'mlkem_encaps':'encaps',
-                                'mlkem_decaps':'decaps',
-                                'mlkem_decaps_reject':'decaps-reject',
-                            }
-                        case _:
-                            special_case_algo=False
-                    if special_case_algo:
-                        operation = setup_to_report[value['setup']]
-                    else:
-                        operation = value['setup']
-                    if any(v['corrected'] for v in val):
-                        wraps_corrected.add(f'{full_name} {pset} {operation}')
-                    if any(v['ambiguous'] for v in val):
-                        wraps_ambiguous.add(f'{full_name} {pset} {operation}')
-                    libs[full_name][pset][operation] = {
-                                'min_cycles':min_cycles,
-                                'max_cycles':max_cycles,
-                                'ave_cycles':ave_cycles,
-                                'q1':q1, 'median':median, 'q3':q3,
-                                }
-                except KeyError:
-                    pass 
-                ms = max(ms,max_stack)
-                max_heap_all = max(max_heap_all,max_heap)
+            except KeyError:
+                pass 
+            ms = max(ms,max_stack)
+            max_heap_all = max(max_heap_all,max_heap)
 
-            libs[full_name][pset]['stack'] = ms
-            libs[full_name][pset]['heap'] = max_heap_all
+        libs[full_name][pset]['stack'] = ms
+        libs[full_name][pset]['heap'] = max_heap_all
 
     if len(hw_platforms) > 1:
         logging.error(f'hw_platforms: {hw_platforms}')
@@ -767,8 +796,10 @@ def main(args_target,args_algo,format,*,
     host_us = None # core cycles: the same results in nanoseconds, for the table in microseconds
     host_notes = ''
     if args_target == 'native':
-        host_notes += ('On the host each test case counts for the median of its trials: the average is the mean of '
-                       'these medians and the worst the slowest one (the trials\' mean and maximum carry noise).\n')
+        launches = ' or '.join(str(n) for n in sorted(host_launches))
+        host_notes += ('On the host each test case counts for the fastest of its trials (disturbances only add '
+                       'cycles)' + (f', in all the {launches} launches of the process' if host_launches - {1} else '')
+                       + ': the average is the mean of these minima and the worst the slowest one.\n')
         methods = set(host_counters.values())
         if methods & set(HOST_CORE_CYCLES) and 'ns' in methods:
             # nanoseconds (runs made before core cycles, or on a host without them) cannot share a table with core

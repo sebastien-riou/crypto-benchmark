@@ -185,6 +185,18 @@ def check_results_of_build(pickles_before, expected):
             f'have {", ".join(wrong)}; set aside as {new[0]}.stale')
 
 
+def tag_launches(result_files):
+    """The result files of the launches of one firmware (a platform's launches, e.g. the host's): each gets the field
+    'launch', {'batch': the first one's file name, 'index': 1.., 'of': their number}, so that format_results.py merges
+    them, and keeps the latest batch of a configuration whole."""
+    for i, p in enumerate(result_files):
+        with open(p, 'rb') as f:
+            data = pickle.load(f)
+        data['launch'] = {'batch': os.path.basename(result_files[0]), 'index': i + 1, 'of': len(result_files)}
+        with open(p, 'wb') as f:
+            pickle.dump(data, f)
+
+
 def versions_text(libs, platform_versions):
     """DIR/versions.txt of --out: the command and the versions of what was measured. libs: the libraries
     benchmarked (their dicts: name, helper); platform_versions: the lines of the hardware platforms."""
@@ -760,31 +772,48 @@ if __name__ == '__main__':
 
                             expected = {'algo': algo, 'pset': str(pset_code), 'crypto_lib': lib_codename,
                                         'goal': goal, 'goal_opts': opts_str, 'cores': core_set}
-                            attempt, failure = 0, None
-                            while True:
-                                if attempt or args.reset_each_run:
-                                    reset_board(hwp)
-                                try:
-                                    result_file = run_on_board(hwp, hwp_path, swt, expected)
-                                    failure = None
-                                    break
-                                except RunFailed as e:
-                                    failure = e
-                                    logging.error(e)
-                                    attempt += 1
-                                    if e.manual:
-                                        logging.error('a manual step is needed (lean-hwbridge not reachable?): no '
-                                                      'new try, and no other run, until it is done')
-                                        exit(e.code)
-                                    if attempt > args.retries:
+                            # a platform may run each firmware several times (its helper's launches, e.g. the host:
+                            # hardware-platforms/linux-host.py), the runs of one batch then count as one run, each
+                            # test case for its fastest trial in all of them (format_results.py, merge_launches)
+                            launches = 1 if args.dry_run else max(1, int(getattr(hwp, 'launches', 1)))
+                            result_files = []
+                            for launch in range(launches):
+                                if launches > 1:
+                                    logging.info(f'launch {launch + 1} of {launches}')
+                                attempt, failure = 0, None
+                                while True:
+                                    if attempt or args.reset_each_run:
+                                        reset_board(hwp)
+                                    try:
+                                        result_file = run_on_board(hwp, hwp_path, swt, expected)
+                                        failure = None
                                         break
-                                    logging.warning(f'the run failed: try {attempt + 1} of {args.retries + 1}')
+                                    except RunFailed as e:
+                                        failure = e
+                                        logging.error(e)
+                                        attempt += 1
+                                        if e.manual:
+                                            logging.error('a manual step is needed (lean-hwbridge not reachable?): no '
+                                                          'new try, and no other run, until it is done')
+                                            exit(e.code)
+                                        if attempt > args.retries:
+                                            break
+                                        logging.warning(f'the run failed: try {attempt + 1} of {args.retries + 1}')
+                                if failure:
+                                    break
+                                result_files.append(result_file)
                             if failure:
+                                # a batch is whole or not at all: the launches done are set aside
+                                for done_file in result_files:
+                                    if done_file:
+                                        os.replace(done_file, done_file + '.stale')
                                 if not args.keep_going:
                                     logging.error(f'{what}: failed {attempt} times')
                                     exit(failure.code)
                                 failures.append(f'{what}: failed {attempt} times on the board: {failure}')
                                 continue
+                            if launches > 1:
+                                tag_launches(result_files)
 
                             # build stub target for static memory sizes
                             logging.info('build crypto-benchmark STUB for size')
@@ -795,7 +824,9 @@ if __name__ == '__main__':
 
                             # the ELF files are named after the goal, or custom_<hash> with options
                             built_variants.append((goals_module.goal_id(goal, opts),pset_code))
-                            if args.out and result_file:
+                            for result_file in (result_files if args.out else []):
+                                if not result_file:  # dry run
+                                    continue
                                 goal_id = goals_module.goal_id(goal, opts)
                                 runs_done.append({'result': result_file, 'elfs': [
                                     f'build/{core_set}/crypto-benchmark-{name}-{goal_id}-{algo}-{pset_code}.elf'

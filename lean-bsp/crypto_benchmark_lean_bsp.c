@@ -385,6 +385,18 @@ int app_main(void) {
     void cb_text_pad(void);
     if (never_t) cb_text_pad();
 #endif
+#if defined(CB_LINUX_HOST)
+    /* The stack's place in a page, the same in every run. Linux randomizes where the stack starts below the page
+       (ASLR), and the environment's size moves it too: the operations' stack buffers then fall on other L1 sets and
+       4 KiB aliases from one run to the next, which moved whole operations by up to 18 % (ML-DSA-65 and -87,
+       2026-12-20). Code, data and heap move by whole pages, so their offsets in a page do not change. This moves
+       the stack pointer down to a page boundary; the gap lives until app_main returns. */
+    {
+        char here;
+        volatile char *gap = __builtin_alloca(((uintptr_t)&here & 4095u) + 1u);
+        gap[0] = 0;
+    }
+#endif
     const uint32_t saved = irq_save_disable();
 #if defined(CB_REG_SNAPSHOT)
     cb_reg_snapshot();

@@ -22,7 +22,7 @@ The NUCLEO-L011K4 has 16 KiB of flash and 2 KiB of RAM: only AES runs there (`--
 
 The PolarFire SoC Discovery Kit's firmware answers 5 to 10 s after each reset, while the BSP trains the DDR: give `benchmark.py` `--sync-timeout 30`, as the default 3 s are too short. Its U54 cannot invalidate its data cache, so its results are measured with a warm data cache and carry the info field `cache_clear=icache-only`.
 
-This machine is a board too: `--hw-platform linux-host --cores native` (`./initial-setup --addons=lean-bsp-linux-host`) builds the benchmark as a Linux process of this machine, which needs no lean-hwbridge. It counts core cycles when `kernel.perf_event_paranoid` is 2 or less; `LEAN_BSP_CPUS` names the CPU to pin it to (e.g. `LEAN_BSP_CPUS=2`). See [CYCLE_COUNTS.md](CYCLE_COUNTS.md#the-host).
+This machine is a board too: `--hw-platform linux-host --cores native` (`./initial-setup --addons=lean-bsp-linux-host`) builds the benchmark as a Linux process of this machine, which needs no lean-hwbridge. It counts core cycles when `kernel.perf_event_paranoid` is 2 or less; `LEAN_BSP_CPUS` names the CPU to pin it to (e.g. `LEAN_BSP_CPUS=2`). Each firmware runs as 5 processes in a row (`HOST_LAUNCHES=<n>` sets another number), whose results count as one run. On a busy machine, the CPU can be left to the benchmark during the round (optional): `sudo ./host-bench-prep on --cpu 2` before, `sudo ./host-bench-prep off` after (its SMT sibling offline, the other tasks and the interrupts moved to the other CPUs; `./host-bench-prep status` shows the state). See [CYCLE_COUNTS.md](CYCLE_COUNTS.md#the-host).
 
 You can view the results in terminal using:
 ````

@@ -1,0 +1,199 @@
+#!/bin/bash
+# host-bench-prep - prepare this Linux machine for linux-host benchmark rounds, and undo it.
+#
+# USAGE (as root, e.g. through sudo):
+#
+#   host-bench-prep on  [--cpu N] [--no-boost] [--dry-run]
+#   host-bench-prep off [--dry-run]
+#   host-bench-prep status [--cpu N]          (no root needed)
+#
+#   --cpu N     the CPU the benchmark runs on (default: $LEAN_BSP_CPUS, else 2); run the rounds with the same
+#               LEAN_BSP_CPUS
+#   --no-boost  also turn boost off on that CPU: the microseconds tables then hold at the base clock (cycles do not
+#               depend on the clock)
+#   --dry-run   print what would be done, change nothing
+#
+# "on" leaves the CPU to the benchmark alone:
+#   1. its SMT siblings go offline (a busy sibling slows the core by 20-30 %);
+#   2. every task allowed on it loses it from its CPU affinity (new processes inherit their parent's). The benchmark
+#      pins itself to the CPU (lean-bsp-linux-host, LEAN_BSP_CPUS), which the kernel allows. Per-CPU kernel threads
+#      stay;
+#   3. interrupts move to the other CPUs, the default for new ones too (some, managed by their driver, refuse);
+#   4. kernel.perf_event_paranoid goes down to 2 if it is higher (core cycles through perf, CYCLE_COUNTS.md).
+# Everything it changes is saved in /run/host-bench-prep (gone at reboot, as the changes themselves) and "off" puts
+# it back: the siblings online, the affinities and interrupts as they were (tasks started since keep theirs), boost
+# and perf_event_paranoid. A reboot undoes it all too.
+# "status" prints the state, and how busy the CPU and its siblings were over one second.
+# See CYCLE_COUNTS.md, "The host".
+set -u
+
+STATE=/run/host-bench-prep
+SYS=/sys/devices/system/cpu
+
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+cmd=${1:-}; [ -n "$cmd" ] || usage; shift
+cpu=${LEAN_BSP_CPUS:-2}; no_boost=0; dry=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --cpu) cpu=${2:?--cpu needs a CPU number}; shift;;
+    --no-boost) no_boost=1;;
+    --dry-run) dry=1;;
+    *) usage;;
+  esac
+  shift
+done
+case $cpu in *[!0-9]*|'') echo "host-bench-prep: --cpu takes one CPU number, not '$cpu'" >&2; exit 2;; esac
+
+run() {  # run a change, or print it with --dry-run
+  if [ $dry = 1 ]; then echo "would: $*"; else "$@"; fi
+}
+write() {  # write <value> <file>
+  if [ $dry = 1 ]; then echo "would: echo $1 > $2"; else echo "$1" > "$2" 2>/dev/null; fi
+}
+
+# expand a CPU list (0-3,8,10-11) into one number per line
+expand() {
+  local part
+  for part in ${1//,/ }; do
+    case $part in *-*) seq "${part%-*}" "${part#*-}";; *) echo "$part";; esac
+  done
+}
+# a CPU list without one CPU, as a list (one number per comma)
+without() {
+  expand "$1" | grep -vx "$2" | paste -sd, -
+}
+in_list() {  # in_list <list> <cpu>
+  expand "$1" | grep -qx "$2"
+}
+
+siblings() {  # the CPU's SMT siblings, itself excluded
+  local f=$SYS/cpu$cpu/topology/thread_siblings_list
+  [ -r "$f" ] && without "$(cat "$f")" "$cpu"
+}
+
+busy() {  # busy share of each given CPU over one second, from /proc/stat
+  local a b
+  a=$(grep -E "^cpu($(echo "$@" | tr ' ' '|')) " /proc/stat); sleep 1
+  b=$(grep -E "^cpu($(echo "$@" | tr ' ' '|')) " /proc/stat)
+  paste <(echo "$a") <(echo "$b") | awk '{busy=($13+$14+$15+$18+$19)-($2+$3+$4+$7+$8); idle=($16+$17)-($5+$6);
+    printf "  %s busy %3.0f %%\n", $1, 100*busy/((busy+idle)?busy+idle:1)}'
+}
+
+status() {
+  echo "CPU $cpu: $( [ -d $STATE ] && echo "prepared ($(cat $STATE/cpu 2>/dev/null))" || echo "not prepared")"
+  local s
+  for s in $(siblings | tr , ' '); do
+    echo "  sibling cpu$s: $( [ "$(cat $SYS/cpu$s/online 2>/dev/null)" = 0 ] && echo offline || echo online)"
+  done
+  local n=0 t l
+  for t in /proc/[0-9]*/task/[0-9]*; do
+    l=$(awk '/^Cpus_allowed_list/ {print $2}' "$t/status" 2>/dev/null) || continue
+    [ -n "$l" ] && [ "$l" != "$cpu" ] && in_list "$l" "$cpu" && n=$((n + 1))
+  done
+  echo "  tasks allowed on cpu$cpu besides those pinned to it: $n (only those this process can see)"
+  n=0
+  for t in /proc/irq/[0-9]*; do
+    l=$(cat "$t/effective_affinity_list" 2>/dev/null) || continue
+    [ -n "$l" ] && in_list "$l" "$cpu" && n=$((n + 1))
+  done
+  echo "  interrupts delivered to cpu$cpu: $n"
+  echo "  boost: $(cat $SYS/cpufreq/policy$cpu/boost 2>/dev/null || echo ?), governor: $(cat $SYS/cpufreq/policy$cpu/scaling_governor 2>/dev/null || echo ?)"
+  echo "  kernel.perf_event_paranoid: $(cat /proc/sys/kernel/perf_event_paranoid)"
+  busy "$cpu" $(siblings | tr , ' ')
+}
+
+need_root() {
+  [ $dry = 1 ] || [ "$(id -u)" = 0 ] || { echo "host-bench-prep: $cmd needs root (sudo)" >&2; exit 1; }
+}
+
+on() {
+  need_root
+  [ -d "$SYS/cpu$cpu" ] || { echo "host-bench-prep: no CPU $cpu" >&2; exit 1; }
+  if [ -d $STATE ]; then echo "host-bench-prep: already on (CPU $(cat $STATE/cpu)); run off first" >&2; exit 1; fi
+  run mkdir -p $STATE/aff $STATE/irq
+  [ $dry = 1 ] || echo "$cpu" > $STATE/cpu
+  # 1. the siblings
+  local s
+  for s in $(siblings | tr , ' '); do
+    if [ "$(cat $SYS/cpu$s/online)" = 1 ]; then
+      write 0 $SYS/cpu$s/online && { [ $dry = 1 ] || echo "$s" >> $STATE/siblings; }
+      echo "sibling cpu$s offline"
+    fi
+  done
+  # 2. the tasks: everything allowed on the CPU, unless it is pinned to it alone
+  local others; others=$(without "$(cat $SYS/online)" "$cpu")
+  local t tid l n=0 refused=0
+  for t in /proc/[0-9]*/task/[0-9]*; do
+    tid=${t##*/}
+    l=$(awk '/^Cpus_allowed_list/ {print $2}' "$t/status" 2>/dev/null) || continue
+    [ -n "$l" ] && [ "$l" != "$cpu" ] && in_list "$l" "$cpu" || continue
+    if [ $dry = 1 ]; then n=$((n + 1)); continue; fi
+    if taskset -pc "$(without "$l" "$cpu")" "$tid" >/dev/null 2>&1; then
+      echo "$tid $l" >> $STATE/aff/list; n=$((n + 1))
+    else
+      refused=$((refused + 1))  # per-CPU kernel threads, tasks gone meanwhile
+    fi
+  done
+  echo "tasks moved off cpu$cpu: $n$( [ $refused -gt 0 ] && echo ", $refused refused (per-CPU kernel threads, tasks gone)")"
+  # 3. the interrupts
+  local irq
+  [ $dry = 1 ] || cat /proc/irq/default_smp_affinity > $STATE/irq/default
+  for irq in /proc/irq/[0-9]*; do
+    l=$(cat "$irq/smp_affinity_list" 2>/dev/null) || continue
+    [ -n "$l" ] && [ "$l" != "$cpu" ] && in_list "$l" "$cpu" || continue
+    if [ $dry = 1 ]; then echo "would: irq ${irq##*/} $l -> $(without "$l" "$cpu")"; continue; fi
+    write "$(without "$l" "$cpu")" "$irq/smp_affinity_list" && echo "${irq##*/} $l" >> $STATE/irq/list
+  done
+  if [ $dry = 0 ]; then
+    # the default mask, for interrupts set up later: hexadecimal, comma-separated 32-bit words; clear the CPU's bit
+    python3 - "$cpu" > /proc/irq/default_smp_affinity <<'EOF' || echo "default interrupt affinity left as it was"
+import sys
+cpu = int(sys.argv[1]); words = open('/proc/irq/default_smp_affinity').read().strip().split(',')
+mask = int(''.join(words), 16) & ~(1 << cpu)
+print(','.join(f'{(mask >> (32 * i)) & 0xffffffff:08x}' for i in reversed(range(len(words)))))
+EOF
+    echo "interrupts moved off cpu$cpu: $(wc -l < $STATE/irq/list 2>/dev/null || echo 0)"
+  fi
+  # 4. boost, perf
+  local boost=$SYS/cpufreq/policy$cpu/boost
+  if [ $no_boost = 1 ] && [ -w "$boost" ]; then
+    [ $dry = 1 ] || cat "$boost" > $STATE/boost
+    write 0 "$boost" && echo "boost off on cpu$cpu"
+  fi
+  local paranoid; paranoid=$(cat /proc/sys/kernel/perf_event_paranoid)
+  if [ "$paranoid" -gt 2 ]; then
+    [ $dry = 1 ] || echo "$paranoid" > $STATE/paranoid
+    write 2 /proc/sys/kernel/perf_event_paranoid && echo "kernel.perf_event_paranoid $paranoid -> 2"
+  fi
+  [ $dry = 1 ] || { echo; status; echo; echo "run the rounds with LEAN_BSP_CPUS=$cpu; then: host-bench-prep off"; }
+}
+
+off() {
+  [ -d $STATE ] || { echo "host-bench-prep: not on"; exit 0; }
+  need_root
+  cpu=$(cat $STATE/cpu)
+  local s tid l irq n=0
+  # the siblings first: the affinities put back may name them
+  for s in $(cat $STATE/siblings 2>/dev/null); do write 1 $SYS/cpu$s/online && echo "sibling cpu$s online"; done
+  while read -r tid l; do
+    [ -d /proc/$tid ] || continue
+    if [ $dry = 1 ]; then n=$((n + 1)); else taskset -pc "$l" "$tid" >/dev/null 2>&1 && n=$((n + 1)); fi
+  done < <(cat $STATE/aff/list 2>/dev/null)
+  echo "task affinities put back: $n"
+  n=0
+  while read -r irq l; do write "$l" /proc/irq/$irq/smp_affinity_list && n=$((n + 1)); done < <(cat $STATE/irq/list 2>/dev/null)
+  [ -f $STATE/irq/default ] && write "$(cat $STATE/irq/default)" /proc/irq/default_smp_affinity
+  echo "interrupt affinities put back: $n"
+  [ -f $STATE/boost ] && write "$(cat $STATE/boost)" $SYS/cpufreq/policy$cpu/boost && echo "boost put back"
+  [ -f $STATE/paranoid ] && write "$(cat $STATE/paranoid)" /proc/sys/kernel/perf_event_paranoid && \
+    echo "kernel.perf_event_paranoid put back to $(cat $STATE/paranoid)"
+  run rm -rf $STATE
+}
+
+case $cmd in
+  on) on;;
+  off) off;;
+  status) status;;
+  *) usage;;
+esac

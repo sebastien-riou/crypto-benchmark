@@ -61,16 +61,39 @@ says which one it took:
 3. **`ns`:** where neither is available (no invariant TSC, or not x86): nanoseconds of `CLOCK_MONOTONIC`, as before
    core cycles. The tables of such runs are in microseconds only.
 
-Each operation runs 50 times on each test case, not 5: a host's caches, branch predictors and clock make a small
-sample noisy. `NTRIALS=<n>` in the environment of `benchmark.py` sets another number. The host's reports add a
-table of quartiles (first quartile, median, third quartile) over all the trials of the test cases the average comes
-from: for ML-DSA, all the messages of the set; for ML-KEM, the average set. They resist interrupts and clock changes
-better than the minimum, the average and the maximum. For the same reason, a host report counts each test case for the
-median of its trials: the average is the mean of these medians (over the same test cases as on the boards), and the
-worst figure is the slowest test case's median, not its largest reading, which there is mostly noise.
+Each operation runs 50 times on each test case, not 5, and the process runs 5 times (launches), not once.
+`NTRIALS=<n>` and `HOST_LAUNCHES=<n>` in the environment of `benchmark.py` set other numbers. On a desktop, other
+work only adds cycles: an interrupt, or another process on the core or on its SMT sibling. Such a burst can last
+seconds and slow every trial of several test cases by 20-30 %, and another launch most likely does not meet it. So a
+host report counts each test case for its fastest trial in all the launches. The average is the mean of these minima
+(over the same test cases as on the boards), and the worst figure is the slowest test case's minimum. The host's
+reports add a table of quartiles (first quartile, median, third quartile) over all the trials of the test cases the
+average comes from: for ML-DSA, all the messages of the set; for ML-KEM, the average set. It shows the noise that the
+minimum leaves out.
+
+The process's address layout matters too. Linux starts the stack at a random place in its page (ASLR), and the
+size of the environment moves it as well. The operations' stack buffers then fall on other cache sets from one
+launch to the next, which moved whole operations by up to 18 % (ML-DSA-65 and -87, December 2026). So the
+benchmark's glue moves the stack pointer down to a page boundary before the first operation
+(`lean-bsp/crypto_benchmark_lean_bsp.c`, `CB_LINUX_HOST`). Code, data and heap move by whole pages, so their places
+in a page do not change.
+
+The physical pages matter as well: the L2 cache is indexed by physical address, and the benchmark's code does not fit
+in the L1 instruction cache. A process maps its executable from the page cache, so all the launches of one build used
+the same physical pages for code and read-only data, and two builds of the same bytes differed by 2 to 4 % in whole
+configurations. So the executable is copied to a new file before each launch (`hardware-platforms/linux-host.py`;
+`HOST_FRESH_EXE=0` in the environment: not): each launch draws its own placement, and the fastest launch does not
+depend on one draw.
+
+With all of this, ten full rounds of mldsa-native and mlkem-native on an AMD Ryzen AI 9 HX PRO 370 (December 2026),
+five of them with `host-bench-prep on` (below) and five on the machine in daily use, gave every operation's average
+within ±0.4 % of the mean of the ten, and the fastest and worst figures within ±0.5 %.
 
 `LEAN_BSP_CYCLES` (`rdpmc`, `tsc` or `ns`) forces one of them. With core cycles, the tables are in thousands of
 cycles. They are followed by the same tables in microseconds, at the core clock the board package measured when the
 process started (the `frequency_mhz` info field). Set the process's CPU with `LEAN_BSP_CPUS` (pinning, see
-`hardware-platforms/linux-host.py`) and keep the machine quiet: other work, frequency changes and the SMT sibling
-all change the microseconds; only the last also changes the cycles.
+`hardware-platforms/linux-host.py`) and keep the machine quiet. Frequency changes move the microseconds only.
+Other work on the core or on its SMT sibling also moves the cycles: the launches and the minimum absorb it. On a
+busier machine, `host-bench-prep on` (as root, before a round; `off` after) leaves the core to the benchmark: its SMT
+sibling goes offline, and the other tasks and the interrupts move to the other CPUs. It was not needed on the laptop
+above.
