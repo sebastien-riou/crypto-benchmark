@@ -14,6 +14,10 @@ class PqMicroLibCore:
     # fast: balanced built for speed (same as balanced on some targets).
     TIERS = {'smallram':'small', 'balanced':'balanced', 'fast':'fast'}
 
+    # software targets that take another target's presets, the same build: cortex-m3-arty (the Cortex-M3 on the Arty,
+    # Cerise-vs-M3) is the core of cortex-m3, with the same flags
+    PRESET_TARGET = {'cortex-m3-arty': 'cortex-m3'}
+
     # folder of the library's files in target/<cpu>/goals/<algo>/<goal>/, see link_ext.py
     link_name = 'pqcle'
 
@@ -23,7 +27,8 @@ class PqMicroLibCore:
 
         PQMICROLIB_PRESET_SUFFIX, when set, is appended (e.g. '-cerisebuild' for rv32-ibex-arty-fast-cerisebuild:
         rv32-cerise-nocheri's library build, without LTO or Zbs, run on Ibex as the control)."""
-        return f'{sw_target}-{cls.TIERS[goal]}' + os.environ.get('PQMICROLIB_PRESET_SUFFIX', '')
+        return (f'{cls.PRESET_TARGET.get(sw_target, sw_target)}-{cls.TIERS[goal]}'
+                + os.environ.get('PQMICROLIB_PRESET_SUFFIX', ''))
 
     @classmethod
     def link_dirs(cls, sw_target, goal, algo):
@@ -35,6 +40,7 @@ class PqMicroLibCore:
     def sw_targets():
         return [
             'cortex-m3',
+            'cortex-m3-arty',
             'cortex-m4',
             'cortex-m7',
             'cortex-m33',

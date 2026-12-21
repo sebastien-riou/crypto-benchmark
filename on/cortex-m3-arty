@@ -1,0 +1,2 @@
+add_definitions( -DCPU=cortex-m3-arty )
+include("${CMAKE_CURRENT_LIST_DIR}/../target/cortex-m3-arty/generic.cmake")
