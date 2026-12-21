@@ -17,7 +17,9 @@ so `benchmark.py --hw-platform` does not drive it and its results are not a roun
   Without `CERISE_LLVM`, `cerise_benchmark.py` takes, for `rv32y-cerise` and
   `rv32-cerise-nocheri`, the toolchain of Cerise release v0.0.7 (`CERISE_RELEASE`), which has the
   compiler's tuning for the core (`-mtune=cerise -mjal-calls`); `--rv32e` and `--rv64` need
-  `CERISE_LLVM`, a toolchain whose run times `build-runtimes.sh --rv32e` or `--rv64` built.
+  `CERISE_LLVM`, a toolchain whose run times `build-runtimes.sh --rv32e` or `--rv64` built. For
+  `--rv64` it must be of v0.0.7 or later: its `cerise-toolchain.cmake` passes `_xcerisew` (the
+  64-bit core's word instructions), which v0.0.6's compiler does not know.
   `fetch_cerise`, a copy of cerise's `tools/release/fetch_cerise` (at v0.0.7), downloads the
   release into `cerise_git_ignore/v0.0.7/` and checks it against `cerise-v0.0.7.sha256`, and the
   toolchain is unpacked there once. That needs `PQS_GITLAB_PAT_ARTIFACTS`, a GitLab access token
