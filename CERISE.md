@@ -16,7 +16,7 @@ so `benchmark.py --hw-platform` does not drive it and its results are not a roun
   the root of its package. `target/rv32y-cerise.cmake` includes its `cerise-toolchain.cmake`.
   Without `CERISE_LLVM`, `cerise_benchmark.py` takes the toolchain of Cerise release v0.0.6
   (`CERISE_RELEASE`), which has the compiler's tuning for the core (`-mtune=cerise -mjal-calls`):
-  `fetch_cerise`, a copy of cerise's `tools/release/fetch_cerise` (at f1d48ea), downloads the
+  `fetch_cerise`, a copy of cerise's `tools/release/fetch_cerise` (at v0.0.7), downloads the
   release into `cerise_git_ignore/v0.0.6/` and checks it against `cerise-v0.0.6.sha256`, and the
   toolchain is unpacked there once. That needs `PQS_GITLAB_PAT_ARTIFACTS`, a GitLab access token
   with the `read_api` scope. The release also has the RTL models and the Arty bitstreams with the
