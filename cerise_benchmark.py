@@ -62,7 +62,7 @@ RV32E = '--rv32e' in sys.argv[1:]
 RV64 = '--rv64' in sys.argv[1:]
 TARGET = ('rv32e-cerise-nocheri' if RV32E else 'rv32-cerise-nocheri') if NO_CHERI else \
     ('rv32e-cerise' if RV32E else 'rv64y-cerise' if RV64 else 'rv32y-cerise')
-CERISE_RELEASE = 'v0.0.6'       # the toolchain without CERISE_LLVM; cerise-<release>.sha256 pins its files
+CERISE_RELEASE = 'v0.0.7'       # the toolchain without CERISE_LLVM; cerise-<release>.sha256 pins its files
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87'), 'fndsa': ('512', '1024')}
 
