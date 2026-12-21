@@ -150,14 +150,14 @@ def download(version, name, size, sha, dest, auth):
 def main():
     ap = argparse.ArgumentParser(prog='fetch_cerise',
                                  description='Download every file of a published Cerise release.')
-    ap.add_argument('tag', metavar='vX.Y.Z', help='the release, for example v0.0.5')
+    ap.add_argument('tag', metavar='vX.Y.Z', help='the release, for example v0.0.6')
     ap.add_argument('--dir', help='where to put the files (default: cerise-vX.Y.Z)')
     ap.add_argument('--list', action='store_true', help='list the files, download nothing')
     ap.add_argument('--sums', metavar='FILE',
                     help='a SHA256SUMS kept in your repository: the release must match it')
     args = ap.parse_args()
     if not re.fullmatch(r'v\d+\.\d+\.\d+', args.tag):
-        ap.error(f'{args.tag} is not a release: give vX.Y.Z, for example v0.0.5')
+        ap.error(f'{args.tag} is not a release: give vX.Y.Z, for example v0.0.6')
     version = args.tag[1:]
     auth = token()
 
