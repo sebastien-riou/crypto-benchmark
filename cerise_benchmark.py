@@ -44,7 +44,7 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TARGET = 'rv32y-cerise'
-CERISE_RELEASE = 'v0.0.6'       # the toolchain without CERISE_LLVM; cerise-<release>.sha256 pins its files
+CERISE_RELEASE = 'v0.0.7'       # the toolchain without CERISE_LLVM; cerise-<release>.sha256 pins its files
 ELF = 'lbmk-test.elf'
 PSETS = {'mlkem': ('512', '768', '1024'), 'mldsa': ('44', '65', '87')}
 
