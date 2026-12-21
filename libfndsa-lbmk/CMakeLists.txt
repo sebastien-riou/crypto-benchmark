@@ -1,7 +1,7 @@
 # FN-DSA-512 verify of pqs-fw-fortress-rot (CRYPTO_LIB=FORTRESS, crypto-libraries/fortress.py).
 # The library is prebuilt by ../fndsa-fortress (FNDSA_FORTRESS_DIR): out/<FNDSA_TC>/libfndsa-fortress.a, with
-# FNDSA_TC gcc for rv32-ibex-arty and rv32-el2-arty and llvm otherwise, unless the environment sets it (gcc on
-# Cerise: the code the Ibex and EL2 run). Its headers come from the firmware tree (FORTRESS_SRC).
+# FNDSA_TC gcc for rv32-ibex-arty and rv32-el2-arty, arm for cortex-m3-arty and llvm otherwise, unless the
+# environment sets it (gcc on Cerise: the code the Ibex and EL2 run). Its headers come from the firmware tree (FORTRESS_SRC).
 set(LIB fndsa-lbmk-core)
 
 if(NOT DEFINED PSET)
@@ -23,6 +23,8 @@ if(DEFINED ENV{FNDSA_TC} AND NOT "$ENV{FNDSA_TC}" STREQUAL "")
   set(FNDSA_TC $ENV{FNDSA_TC})
 elseif(TARGET_CPU STREQUAL "rv32-ibex-arty" OR TARGET_CPU STREQUAL "rv32-el2-arty")
   set(FNDSA_TC gcc)
+elseif(TARGET_CPU STREQUAL "cortex-m3-arty")
+  set(FNDSA_TC arm)
 else()
   set(FNDSA_TC llvm)
 endif()
