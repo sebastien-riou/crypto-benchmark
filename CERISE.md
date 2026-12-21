@@ -14,6 +14,22 @@ so `benchmark.py --hw-platform` does not drive it and its results are not a roun
   (`CERISE_CODE_SIZE`, `CERISE_DATA_SIZE`), the benchmark configuration of cerise's `PERF-PLAN.md`.
 - The Cerise toolchain (clang, lld and the run time), named by `CERISE_LLVM`: its install prefix or
   the root of its package. `target/rv32y-cerise.cmake` includes its `cerise-toolchain.cmake`.
+  Without `CERISE_LLVM`, `cerise_benchmark.py` takes the toolchain of Cerise release v0.0.7
+  (`CERISE_RELEASE`), which has the compiler's tuning for the core (`-mtune=cerise -mjal-calls`):
+  `fetch_cerise`, a copy of cerise's `tools/release/fetch_cerise` (at v0.0.7), downloads the
+  release into `cerise_git_ignore/v0.0.7/` and checks it against `cerise-v0.0.7.sha256`, and the
+  toolchain is unpacked there once. That needs `PQS_GITLAB_PAT_ARTIFACTS`, a GitLab access token
+  with the `read_api` scope. The release also has the RTL models and the Arty bitstreams with the
+  benchmark's RAMs (`cerise-sim --code-size 128K --data-size 256K`, and
+  `cerise_arty_mem128k_256k.bit` in its FPGA bundle, which `--board` can run on once loaded); the
+  model `cerise_benchmark.py` runs still comes from the cerise clone. The same commands give
+  lean-benchmark's build its `CERISE_LLVM`:
+
+  ```
+  ./fetch_cerise v0.0.7 --dir cerise_git_ignore/v0.0.7 --sums cerise-v0.0.7.sha256
+  tar -xf cerise_git_ignore/v0.0.7/cerise-toolchain-v0.0.7-linux-x86_64.tar.xz -C cerise_git_ignore/v0.0.7
+  export CERISE_LLVM=$PWD/cerise_git_ignore/v0.0.7/cerise-toolchain
+  ```
 - lean-benchmark built for `rv32y-cerise` (its `on/rv32y-cerise`, branch `cerise`: fixes for
   pure-capability code), in the dist layout `link_ext.py` links: its `build-all-targets` builds the
   target when `CERISE_LLVM` is set.
@@ -25,8 +41,8 @@ so `benchmark.py --hw-platform` does not drive it and its results are not a roun
 ## Running
 
 ```
-CERISE_LLVM=... python3 cerise_benchmark.py mlkem 768 --quick
-CERISE_LLVM=... python3 cerise_benchmark.py mldsa 87 --max-cycles -1
+python3 cerise_benchmark.py mlkem 768 --quick
+python3 cerise_benchmark.py mldsa 87 --max-cycles -1
 ```
 
 `--quick` builds with `QUICK=1`: a fixed subset of the test cases with 1 trial each, for tracking
