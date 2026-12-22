@@ -34,12 +34,16 @@ static unsigned int pset_to_algid(unsigned int pset){
   __builtin_unreachable();
 }
 
+//PQMicroLib's contexts hold 64-bit words (the Keccak state): their buffers must be aligned as its examples align them.
+//A byte array may land on any address: on the Cortex-M3, GCC's code for the portable Keccak stores the state with
+//strd, which faults on an address that is not a multiple of 4. The keys too, for the library's word-wise paths
+#define CTX_ALIGN __attribute__((aligned(8)))
 //#define CTX_IN_STACK
 #ifndef CTX_IN_STACK
-static uint8_t ctx[PQS_MLDSA_CTX_SIZE] = { 0 };
+static uint8_t ctx[PQS_MLDSA_CTX_SIZE] CTX_ALIGN = { 0 };
 #endif
-static uint8_t pqs_private_key[DSA_PRIVATE_KEY_SIZE]={0};
-static uint8_t pqs_public_key[DSA_PUBLIC_KEY_SIZE]={0};
+static uint8_t pqs_private_key[DSA_PRIVATE_KEY_SIZE] CTX_ALIGN = {0};
+static uint8_t pqs_public_key[DSA_PUBLIC_KEY_SIZE] CTX_ALIGN = {0};
 
 //this function is called to set the key for subsequent get/sign/verify operations
 //implement shall store the generated key as a global variable if not stored in hardware
@@ -48,7 +52,7 @@ static void dsa_gen_key_from_seed(
   const void* seed
 ){
   #ifdef CTX_IN_STACK
-  uint8_t ctx[PQS_MLDSA_CTX_SIZE] = { 0 };
+  uint8_t ctx[PQS_MLDSA_CTX_SIZE] CTX_ALIGN = { 0 };
   #endif
   // Initialization of the context
   enum pqs_mldsa_result r = pqs_mldsa_ctx_init((struct pqs_mldsa_ctx*)ctx, pset_to_algid(pset), NULL);
@@ -74,7 +78,7 @@ static uint32_t dsa_verify(
   const void*const message,
   size_t message_size){
   #ifdef CTX_IN_STACK
-  uint8_t ctx[PQS_MLDSA_CTX_SIZE] = { 0 };
+  uint8_t ctx[PQS_MLDSA_CTX_SIZE] CTX_ALIGN = { 0 };
   #endif
   size_t signature_size = DSA_SIG_SIZE;
   // Initialization of the context
@@ -97,7 +101,7 @@ static void dsa_sign(
   const void*const message,
   size_t message_size){
   #ifdef CTX_IN_STACK
-  uint8_t ctx[PQS_MLDSA_CTX_SIZE] = { 0 };
+  uint8_t ctx[PQS_MLDSA_CTX_SIZE] CTX_ALIGN = { 0 };
   #endif
   size_t signature_size = DSA_SIG_SIZE;
   uint8_t seed[32] = {0};//deterministic
