@@ -65,6 +65,43 @@ uint64_t LBMK_cpu_timestamp_hz(void){
   return reg_read(SYS_CLK_HZ);
 }
 
+//every exception of the vector table (startup.s), with the frame the core stacked: one line of text on the UART (the
+//exception number, the fault status and address registers, the stacked pc and lr), then a loop. The host sees it in
+//the UART log
+#define SCB_CFSR 0xe000ed28u
+#define SCB_HFSR 0xe000ed2cu
+#define SCB_MMFAR 0xe000ed34u
+#define SCB_BFAR 0xe000ed38u
+static void fault_hex(const char *name, uint32_t v){
+  char s[16];
+  unsigned int n = 0;
+  while(*name){
+    s[n++] = *name++;
+  }
+  s[n++] = '=';
+  for(int i = 28; i >= 0; i -= 4){
+    s[n++] = "0123456789abcdef"[(v >> i) & 0xf];
+  }
+  s[n++] = ' ';
+  com_tx(s, n);
+}
+__attribute__((noreturn, used)) void m3_fault(const uint32_t *frame){
+  uint32_t ipsr;
+  __asm__ volatile("mrs %0, ipsr" : "=r"(ipsr));
+  com_tx("\nM3 FAULT ", 10);
+  fault_hex("ipsr", ipsr);
+  fault_hex("cfsr", reg_read(SCB_CFSR));
+  fault_hex("hfsr", reg_read(SCB_HFSR));
+  fault_hex("mmfar", reg_read(SCB_MMFAR));
+  fault_hex("bfar", reg_read(SCB_BFAR));
+  fault_hex("pc", frame[6]);
+  fault_hex("lr", frame[5]);
+  fault_hex("sp", (uint32_t)(uintptr_t)frame);
+  com_tx("\n", 1);
+  for(;;){
+  }
+}
+
 //newlib's malloc gets its memory from _sbrk (libnosys is not linked because of -nostdlib)
 //the heap starts at _end and must not grow into the stack reserved by _Min_Stack_Size (see link.ld)
 void *_sbrk(ptrdiff_t incr){

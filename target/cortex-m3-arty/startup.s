@@ -1,6 +1,7 @@
 /* Start-up code of the Arm Cortex-M3 on the Arty (target cortex-m3-arty): the vector table at 0, the code RAM's
    base, which the core reads at reset (initial stack pointer, then reset handler). The UART loader of m3-arty-bench
-   writes .data in place: no copy. Every exception stops in a loop: the benchmark uses no interrupt. */
+   writes .data in place: no copy. Every exception goes to m3_fault (hal.c), which reports it on the UART and
+   stops: the benchmark uses no interrupt. */
 	.syntax unified
 	.cpu cortex-m3
 	.thumb
@@ -39,5 +40,7 @@ Reset_Handler:
 	.type Fault_Handler, %function
 	.thumb_func
 Fault_Handler:
-	b Fault_Handler
+	/* the exception frame the core stacked (r0-r3, r12, lr, pc, xPSR), on the main stack: the only one used */
+	mrs r0, msp
+	b m3_fault
 	.size Fault_Handler, .-Fault_Handler
