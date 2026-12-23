@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""CoreMark and Dhrystone 2.1 on every core of the Arty benchmarks, built by GCC: build, run on the board, report.
+
+    python3 std_bench/std_bench.py <target> {coremark,dhrystone} --bitstream <dir> [--program] [--gcc <gcc>]
+    python3 std_bench/std_bench.py <target> {coremark,dhrystone} --uart-log <log>   (decode a log only)
+
+The standard benchmarks of the cerise repository's comparison of cores (its docs/performance/), with the settings of
+Cerise's own ports (cerise sw/coremark, sw/dhrystone, tools/bench_c.py), for the cores Cerise is compared with and
+for Cerise itself built by the same compiler:
+
+  target      core and system                                       compiler, -march / -mcpu
+  cerise-gcc  Cerise built without CHERI, its reference SoC         riscv-none-elf-gcc, rv32imc_zicsr_zba_zbb_zbkb
+              (std_bench/cerise-gcc/: start-up, linker script, UART)
+  ibex        Ibex in the Ibex demo system (ibex-arty-bench)       riscv-none-elf-gcc, as target/rv32-ibex-arty
+  el2         VeeR EL2 in veer-arty-bench                           riscv-none-elf-gcc, as target/rv32-el2-arty
+  m3          the Cortex-M3 in m3-arty-bench                        arm-none-eabi-gcc, -mcpu=cortex-m3 -mthumb
+
+Each target but cerise-gcc takes its start-up code, UART and cycle counter from crypto-benchmark's target/<t>/
+(startup.s, hal.c), and its linker script without the /DISCARD/ of the C library (these benchmarks use newlib-nano's
+printf and string functions). The port is std_bench/port/: CoreMark's core_portme.[ch], Dhrystone's dhry_port.c and
+newlib's system calls, the same for every target.
+
+1. Builds the benchmark, unmodified: CoreMark (github.com/eembc/coremark at 1f483d5) with ITERATIONS=--iter (2000)
+   and Dhrystone 2.1 (netlib.org/benchmark/dhry-c) for --runs runs (1,000,000), both at -O2 (--opt) with -g,
+   newlib-nano (--specs=nano.specs, -u _printf_float), the clock of the bitstream as their timer's rate (BENCH_HZ,
+   Dhrystone's HZ), and the flags of --cflag: build/std_bench/<target>-gcc<version>/<bench>.elf, its map, and
+   size.txt. GCC 15 recognizes CoreMark's bit-by-bit CRC (crcu8) at -O2 and computes it from a table
+   (-foptimize-crc); --cflag -fno-optimize-crc keeps the loop, as GCC 13 and clang compile it. --march builds a
+   RISC-V target for another ISA, e.g. the RISC-V cores' common rv32imc_zicsr_zba_zbb: the same benchmark code on
+   each.
+2. Runs it on the Arty with the loader of the target's harness (cerise_benchmark.py, ibex_benchmark.py,
+   el2_benchmark.py, m3_benchmark.py), the bitstream in --bitstream already loaded (--program loads it first), and
+   records the UART until the benchmark's last line, --idle seconds without output, or --timeout.
+3. Decodes the UART output and appends one JSON record to --results (build/std_bench/results.jsonl): CoreMark's
+   ticks (cycles) and validation, or Dhrystone's cycles (dhry_port.c prints them) and final values, and the per-MHz
+   figure, which does not depend on the clock.
+
+The board is shared: run this under the board lock, e.g. flock ~/repos/.arty-board.lock python3 std_bench/...
+
+Environment: the compiler in PATH, or --gcc; COREMARK_SRC and DHRY_SRC, the benchmarks' sources (default
+../bench-src/coremark and ../bench-src/dhrystone beside this checkout); CERISE, IBEX_ARTY, EL2_ARTY, M3_ARTY, the
+checkouts the loaders take their OpenOCD configurations and the M3's loader from.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.join(ROOT, 'std_bench')
+sys.path.insert(0, ROOT)
+import cerise_benchmark as cb  # noqa: E402
+
+RV = ['-mabi=ilp32']
+TARGETS = {
+    'cerise-gcc': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zba_zbb_zbkb', *RV],
+                       dir=os.path.join(HERE, 'cerise-gcc'), startup='startup.S', bit='cerise_arty',
+                       name='Cerise without CHERI'),
+    'ibex': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
+                 dir=os.path.join(ROOT, 'target', 'rv32-ibex-arty'), startup='startup.s', bit='top_artya7',
+                 name='Ibex'),
+    'el2': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs', *RV],
+                dir=os.path.join(ROOT, 'target', 'rv32-el2-arty'), startup='startup.s', bit='top_arty_el2',
+                name='VeeR EL2'),
+    'm3': dict(gcc='arm-none-eabi-gcc', arch=['-mcpu=cortex-m3', '-mthumb'],
+               dir=os.path.join(ROOT, 'target', 'cortex-m3-arty'), startup='startup.s', bit='m3_arty',
+               name='Cortex-M3'),
+}
+# the end of each benchmark's output, once complete
+DONE = {'coremark': re.compile(r'Correct operation validated|Errors detected|ERROR'),
+        'dhrystone': re.compile(r'Dhrystones per Second:\s*[\d.]+')}
+
+
+def read_version(bitdir, base):
+    """the settings of a bitstream, from its <base>.version: 'key value' lines"""
+    out = {}
+    with open(os.path.join(bitdir, base + '.version')) as f:
+        for line in f:
+            k, _, v = line.strip().partition(' ')
+            out[k] = v
+    return out
+
+
+def link_script(t, out):
+    """the target's linker script; crypto-benchmark's discard the C library (/DISCARD/ { libc.a ( * ) ... }),
+    which these benchmarks need: that block is left out"""
+    with open(os.path.join(t['dir'], 'link.ld')) as f:
+        s = f.read()
+    s, n = re.subn(r'\n\s*/DISCARD/\s*:\s*\{[^}]*\}', '', s)
+    path = os.path.join(out, 'link.ld')
+    with open(path, 'w') as f:
+        f.write(s)
+    return path
+
+
+def build(a, t, hz):
+    """the benchmark's ELF: (path, compiler version)"""
+    gcc = a.gcc or t['gcc']
+    version = subprocess.run([gcc, '-dumpfullversion'], capture_output=True, text=True, check=True).stdout.strip()
+    out = os.path.join(ROOT, 'build', 'std_bench', f'{a.target}-gcc{version}')
+    os.makedirs(out, exist_ok=True)
+    port = os.path.join(HERE, 'port')
+    arch = [f'-march={a.march}', *t['arch'][1:]] if a.march else t['arch']
+    common = [*arch, f'-O{a.opt}', *a.cflag, '-g', f'-I{port}', f'-DBENCH_HZ={hz}u',
+              f'-DBENCH_TARGET="{t["name"]}"']
+    tag = ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-')) for f in a.cflag) + (f'_{a.march}' if a.march else '')
+    ld = ['-T', link_script(t, out), '-nostartfiles', '--specs=nano.specs', '-Wl,--gc-sections',
+          '-u', '_printf_float']
+    sys_c = [os.path.join(t['dir'], t['startup']), os.path.join(t['dir'], 'hal.c'), os.path.join(port, 'syscalls.c')]
+    if a.bench == 'coremark':
+        src = os.environ.get('COREMARK_SRC', os.path.join(ROOT, '..', 'bench-src', 'coremark'))
+        bench = [os.path.join(src, f) for f in ('core_list_join.c', 'core_main.c', 'core_matrix.c', 'core_state.c',
+                                                'core_util.c')] + [os.path.join(port, 'core_portme.c')]
+        flags = [f'-I{src}', f'-DITERATIONS={a.iter}', f'-DFLAGS_STR="-O{a.opt}"']
+        name = f'coremark_O{a.opt}{tag}_i{a.iter}_hz{hz}'
+    else:
+        src = os.environ.get('DHRY_SRC', os.path.join(ROOT, '..', 'bench-src', 'dhrystone'))
+        bench = [os.path.join(src, 'dhry_1.c'), os.path.join(src, 'dhry_2.c'), os.path.join(port, 'dhry_port.c')]
+        flags = ['-std=gnu89', f'-I{src}', f'-DHZ={hz}', f'-DDHRY_RUNS={a.runs}', '-Wno-implicit-int',
+                 '-Wno-implicit-function-declaration', '-Wno-return-type']
+        name = f'dhrystone_O{a.opt}{tag}_r{a.runs}_hz{hz}'
+    elf = os.path.join(out, name + '.elf')
+    # the target's files with the compiler's default C standard (Dhrystone's K&R C wants -std=gnu89)
+    sys_o = []
+    for s in sys_c:
+        o = os.path.join(out, os.path.basename(s) + f'-{name}.o')
+        cb.run([gcc, *common, '-c', '-o', o, s])
+        sys_o.append(o)
+    cmd = [gcc, *common, *flags, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench, *sys_o]
+    print('+ ' + ' '.join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+    size = gcc[:-3] + 'size'
+    with open(elf[:-4] + '.size.txt', 'w') as f:
+        subprocess.run([size, elf], stdout=f, check=True)
+    return elf, version, cmd
+
+
+def decode(bench, text, hz):
+    """(record fields, error or None) from the UART output"""
+    if bench == 'coremark':
+        ticks = re.search(r'Total ticks\s*:\s*(\d+)', text)
+        iters = re.search(r'Iterations\s*:\s*(\d+)', text)
+        valid = 'Correct operation validated' in text and 'Errors detected' not in text
+        if not (ticks and iters):
+            return {}, 'CoreMark output incomplete'
+        c, n = int(ticks.group(1)), int(iters.group(1))
+        rec = dict(cycles=c, iterations=n, cycles_per_iteration=c / n, coremark_per_mhz=n * 1e6 / c,
+                   validated=valid, ten_seconds=c >= 10 * hz,
+                   coremark_line=(re.search(r'CoreMark 1\.0 : .*', text) or [None])[0])
+        return rec, None if valid else 'CoreMark: not validated'
+    cyc = re.search(r'Cycles: (\d+) for (\d+) runs', text)
+    dps = re.search(r'Dhrystones per Second:\s*([\d.]+)', text)
+    if not (cyc and dps):
+        return {}, 'Dhrystone output incomplete'
+    c, n = int(cyc.group(1)), int(cyc.group(2))
+    # every final value of dhry_1.c's report must equal its "should be", as Cerise's tools/bench_c.py checks them
+    lines = text.replace('\r', '').splitlines()
+    wrong, checked = [], 0
+    for i, line in enumerate(lines):
+        m = re.match(r'\s*should be:\s*(.*)$', line)
+        if not m or i == 0 or 'implementation-dependent' in m.group(1):
+            continue
+        want = m.group(1).strip()
+        if want == 'Number_Of_Runs + 10':
+            want = str(n + 10)
+        got = lines[i - 1].split(':', 1)[1].strip() if ':' in lines[i - 1] else None
+        checked += 1
+        if got != want:
+            wrong.append(f'{lines[i - 1].strip()} (should be {want})')
+    rec = dict(cycles=c, runs=n, cycles_per_run=c / n, dmips_per_mhz=n * 1e6 / c / 1757, dhrystones_per_second=
+               float(dps.group(1)), final_values_checked=checked, final_values_wrong=wrong)
+    return rec, None if checked >= 20 and not wrong else 'Dhrystone: a final value is wrong'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog=__doc__.split('\n', 3)[3],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('target', choices=sorted(TARGETS))
+    ap.add_argument('bench', choices=['coremark', 'dhrystone'])
+    ap.add_argument('--bitstream', help='the bitstream\'s folder: its .bit, and .version for the clock')
+    ap.add_argument('--hz', type=int, help='the clock, if not from --bitstream')
+    ap.add_argument('--program', action='store_true', help='load the bitstream into the FPGA first')
+    ap.add_argument('--gcc', help='the compiler (default: riscv-none-elf-gcc or arm-none-eabi-gcc in PATH)')
+    ap.add_argument('--opt', default='2', help='the optimisation level (default 2)')
+    ap.add_argument('--march', help='a RISC-V target\'s -march in place of its own, e.g. the cores\' common '
+                    'rv32imc_zicsr_zba_zbb')
+    ap.add_argument('--cflag', action='append', default=[],
+                    help='a compiler flag to add, e.g. -fno-optimize-crc (GCC 15: no table for CoreMark\'s CRC); repeat')
+    ap.add_argument('--iter', type=int, default=2000, help='CoreMark iterations (default 2000)')
+    ap.add_argument('--runs', type=int, default=1000000, help='Dhrystone runs (default 1,000,000)')
+    ap.add_argument('--no-run', action='store_true', help='build only')
+    ap.add_argument('--uart-log', help='decode this UART log: no build, no run (give --hz or --bitstream)')
+    ap.add_argument('--results', default=os.path.join(ROOT, 'build', 'std_bench', 'results.jsonl'))
+    ap.add_argument('--uart', help="the board's UART (default: found by its USB identity)")
+    ap.add_argument('--idle', type=float, default=120, help='give up after this many seconds without output')
+    ap.add_argument('--timeout', type=float, default=600, help='give up after this many seconds (default 600)')
+    a = ap.parse_args()
+    t = TARGETS[a.target]
+    version = read_version(a.bitstream, t['bit']) if a.bitstream else {}
+    hz = a.hz or int(version.get('clk_hz', 0))
+    if not hz:
+        sys.exit('the clock: give --bitstream (its .version has clk_hz) or --hz')
+    rec = dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), target=a.target,
+               core=t['name'], bench=a.bench, clk_hz=hz, bitstream=version,
+               harness=subprocess.run(['git', '-C', ROOT, 'describe', '--always', '--dirty'], capture_output=True,
+                                      text=True).stdout.strip())
+    if a.uart_log:
+        log = a.uart_log
+    else:
+        elf, gcc_version, cmd = build(a, t, hz)
+        rec.update(compiler=f'GCC {gcc_version}', elf=os.path.relpath(elf, ROOT),
+                   flags=' '.join(x for x in cmd if x.startswith(('-m', '-O', '-D', '-std', '--specs', '-f'))))
+        with open(elf[:-4] + '.size.txt') as f:
+            text, data, bss = (int(x) for x in f.read().split('\n')[1].split()[:3])
+        rec.update(text=text, data=data, bss=bss)
+        if a.no_run:
+            return
+        log = elf[:-4] + '-uart.log'
+        a.cerise = os.environ.get('CERISE', os.path.join(ROOT, '..', '..', 'cerise'))
+        a.ibex = os.environ.get('IBEX_ARTY', os.path.join(ROOT, '..', '..', 'ibex-arty-bench'))
+        a.el2 = os.environ.get('EL2_ARTY', os.path.join(ROOT, '..', '..', 'veer-arty-bench'))
+        a.m3 = os.environ.get('M3_ARTY', os.path.join(ROOT, '..', 'm3-arty-bench'))
+        if a.program:
+            bit = os.path.join(a.bitstream, t['bit'] + '.bit')
+            if a.target == 'm3':
+                cfg = ['-f', os.path.join(a.m3, 'fpga', 'openocd.cfg')]
+            else:
+                cfg = ['-c', 'set CERISE_RAW 1', '-f', os.path.join(a.cerise, 'fpga', 'arty', 'openocd.cfg')]
+            cb.run(['openocd', *cfg, '-c', f'init; pld load 0 {bit}; shutdown'])
+
+        def decodes():
+            with open(log, errors='replace') as f:
+                return bool(DONE[a.bench].search(f.read()))
+        if a.target == 'm3':
+            import m3_benchmark
+            err = m3_benchmark.board_run(a, elf, log, decodes)
+        else:
+            if a.target == 'ibex':
+                import ibex_benchmark
+                cb.load_and_start = ibex_benchmark.load_and_start
+            elif a.target == 'el2':
+                import el2_benchmark
+                cb.load_and_start = el2_benchmark.load_and_start
+            cb.NO_CHERI = True      # misa without Y: none of these cores has CHERI
+            err = cb.board_run(a, elf, log, decodes)
+        if err:
+            sys.exit(err)
+    with open(log, errors='replace') as f:
+        text = f.read()
+    fields, err = decode(a.bench, text, hz)
+    rec.update(fields, uart_log=os.path.relpath(log, ROOT), ok=err is None)
+    os.makedirs(os.path.dirname(os.path.abspath(a.results)), exist_ok=True)
+    with open(a.results, 'a') as f:
+        f.write(json.dumps(rec) + '\n')
+    if a.bench == 'coremark' and fields:
+        print(f'{t["name"]} CoreMark: {fields["cycles"]:,} cycles for {fields["iterations"]} iterations, '
+              f'{fields["coremark_per_mhz"]:.3f} CoreMark/MHz, validated {fields["validated"]}')
+    elif fields:
+        print(f'{t["name"]} Dhrystone: {fields["cycles_per_run"]:.1f} cycles a run, '
+              f'{fields["dmips_per_mhz"]:.3f} DMIPS/MHz, {fields["final_values_checked"]} final values, '
+              f'wrong: {fields["final_values_wrong"] or "none"}')
+    if err:
+        sys.exit(err)
+
+
+if __name__ == '__main__':
+    main()
