@@ -27,7 +27,8 @@ newlib's system calls, the same for every target.
    size.txt. GCC 15 recognizes CoreMark's bit-by-bit CRC (crcu8) at -O2 and computes it from a table
    (-foptimize-crc); --cflag -fno-optimize-crc keeps the loop, as GCC 13 and clang compile it. --march builds a
    RISC-V target for another ISA, e.g. the RISC-V cores' common rv32imc_zicsr_zba_zbb: the same benchmark code on
-   each.
+   each. --bench-cc compiles the benchmark's own files with another compiler (e.g. Arm's clang for the M3, with
+   --bench-cc-flag=--target=thumbv7m-none-eabi ...), linked by GCC with its C library.
 2. Runs it on the Arty with the loader of the target's harness (cerise_benchmark.py, ibex_benchmark.py,
    el2_benchmark.py, m3_benchmark.py), the bitstream in --bitstream already loaded (--program loads it first), and
    records the UART until the benchmark's last line, --idle seconds without output, or --timeout.
@@ -107,6 +108,12 @@ def build(a, t, hz):
     common = [*arch, f'-O{a.opt}', *a.cflag, '-g', f'-I{port}', f'-DBENCH_HZ={hz}u',
               f'-DBENCH_TARGET="{t["name"]}"']
     tag = ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-')) for f in a.cflag) + (f'_{a.march}' if a.march else '')
+    if a.bench_cc:
+        v = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
+        m = re.search(r'version (\S+)', v)
+        tag += '_' + re.sub(r'[^\w.-]', '', os.path.basename(a.bench_cc.split()[0])) + (m.group(1) if m else '') + \
+            ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-'))[:40] for f in a.bench_cc_flag
+                    if not f.startswith(('--sysroot', '--target')))
     ld = ['-T', link_script(t, out), '-nostartfiles', '--specs=nano.specs', '-Wl,--gc-sections',
           '-u', '_printf_float']
     sys_c = [os.path.join(t['dir'], t['startup']), os.path.join(t['dir'], 'hal.c'), os.path.join(port, 'syscalls.c')]
@@ -129,7 +136,23 @@ def build(a, t, hz):
         o = os.path.join(out, os.path.basename(s) + f'-{name}.o')
         cb.run([gcc, *common, '-c', '-o', o, s])
         sys_o.append(o)
-    cmd = [gcc, *common, *flags, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench, *sys_o]
+    if a.bench_cc:
+        # the benchmark's files (and its port) by another compiler, with the same -O, -D and -I; GCC links them
+        # with the target's files and its C library, which the timed code does not call (but for Dhrystone's
+        # strcmp)
+        cc = a.bench_cc.split()
+        bench_o = []
+        for src_c in bench:
+            o = os.path.join(out, os.path.basename(src_c) + f'-{name}.o')
+            ccmd = [*cc, *a.bench_cc_flag, f'-O{a.opt}', '-g', f'-I{port}', f'-DBENCH_HZ={hz}u',
+                    f'-DBENCH_TARGET="{t["name"]}"', *[f for f in flags if f.startswith(('-D', '-I', '-std', '-W'))],
+                    '-c', '-o', o, src_c]
+            print('+ ' + ' '.join(ccmd), flush=True)
+            subprocess.run(ccmd, check=True)
+            bench_o.append(o)
+        cmd = [gcc, *arch, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench_o, *sys_o]
+    else:
+        cmd = [gcc, *common, *flags, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench, *sys_o]
     print('+ ' + ' '.join(cmd), flush=True)
     subprocess.run(cmd, check=True)
     size = gcc[:-3] + 'size'
@@ -189,6 +212,10 @@ def main():
                     'rv32imc_zicsr_zba_zbb')
     ap.add_argument('--cflag', action='append', default=[],
                     help='a compiler flag to add, e.g. -fno-optimize-crc (GCC 15: no table for CoreMark\'s CRC); repeat')
+    ap.add_argument('--bench-cc', help='compile the benchmark\'s own files (and its port) with this compiler, '
+                    'e.g. a clang; GCC builds the target\'s files and links')
+    ap.add_argument('--bench-cc-flag', action='append', default=[],
+                    help='a flag for --bench-cc, e.g. --target=thumbv7m-none-eabi; repeat')
     ap.add_argument('--iter', type=int, default=2000, help='CoreMark iterations (default 2000)')
     ap.add_argument('--runs', type=int, default=1000000, help='Dhrystone runs (default 1,000,000)')
     ap.add_argument('--no-run', action='store_true', help='build only')
@@ -213,6 +240,11 @@ def main():
         elf, gcc_version, cmd = build(a, t, hz)
         rec.update(compiler=f'GCC {gcc_version}', elf=os.path.relpath(elf, ROOT),
                    flags=' '.join(x for x in cmd if x.startswith(('-m', '-O', '-D', '-std', '--specs', '-f'))))
+        if a.bench_cc:
+            v = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
+            rec.update(bench_compiler=v.splitlines()[0] if v else a.bench_cc.split()[0],
+                       bench_flags=' '.join(x for x in [f'-O{a.opt}', *a.bench_cc_flag] if not x.startswith('--sysroot')),
+                       compiler=f'{v.splitlines()[0] if v else a.bench_cc} (the benchmark), GCC {gcc_version} (link)')
         with open(elf[:-4] + '.size.txt') as f:
             text, data, bss = (int(x) for x in f.read().split('\n')[1].split()[:3])
         rec.update(text=text, data=data, bss=bss)
