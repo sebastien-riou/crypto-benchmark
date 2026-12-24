@@ -52,15 +52,17 @@ def read_version(bitdir):
     return out
 
 
-def board_run(a, elf, log, decodes):
+def board_run(a, elf, log, decodes, tools=None, loader='m3_load'):
     """Load elf on the Arty through the bitstream's UART loader and record the UART in log until decodes(log),
-    --idle seconds of silence or --timeout (cerise_benchmark.board_run's loop). Returns an error message, or None."""
+    --idle seconds of silence or --timeout (cerise_benchmark.board_run's loop). Returns an error message, or None.
+    tools, loader: the folder and module of the loader's host side (default: m3-arty-bench's tools/m3_load.py;
+    rv-arty-bench's tools/rvb_load.py has the same load())."""
     try:
         import serial
     except ImportError:
         sys.exit('the board run needs pyserial (the packages of Pipfile: PYTHON)')
-    sys.path.insert(0, os.path.join(a.m3, 'tools'))
-    import m3_load
+    sys.path.insert(0, tools or os.path.join(a.m3, 'tools'))
+    m3_load = __import__(loader)
     dev = a.uart or cb.find_uart()
     if not dev:
         sys.exit('no Arty UART found (Digilent FT2232H interface 1): give --uart')

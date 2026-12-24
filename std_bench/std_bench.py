@@ -14,10 +14,13 @@ for Cerise itself built by the same compiler:
   ibex        Ibex in the Ibex demo system (ibex-arty-bench)       riscv-none-elf-gcc, as target/rv32-ibex-arty
   el2         VeeR EL2 in veer-arty-bench                           riscv-none-elf-gcc, as target/rv32-el2-arty
   m3          the Cortex-M3 in m3-arty-bench                        arm-none-eabi-gcc, -mcpu=cortex-m3 -mthumb
+  vexii       VexiiRiscv in rv-arty-bench (std_bench/rvb/)          riscv-none-elf-gcc, rv32imc_..._zbkb (--march
+                                                                    for a configuration without RVC)
+  hazard3     Hazard3 in rv-arty-bench (std_bench/rvb/)             riscv-none-elf-gcc, rv32imac_..._zbkb
 
-Each target but cerise-gcc takes its start-up code, UART and cycle counter from crypto-benchmark's target/<t>/
-(startup.s, hal.c), and its linker script without the /DISCARD/ of the C library (these benchmarks use newlib-nano's
-printf and string functions). The port is std_bench/port/: CoreMark's core_portme.[ch], Dhrystone's dhry_port.c and
+Each target but cerise-gcc, vexii and hazard3 takes its start-up code, UART and cycle counter from crypto-benchmark's
+target/<t>/ (startup.s, hal.c), and its linker script without the /DISCARD/ of the C library (these benchmarks use
+newlib-nano's printf and string functions). The port is std_bench/port/: CoreMark's core_portme.[ch], Dhrystone's dhry_port.c and
 newlib's system calls, the same for every target.
 
 1. Builds the benchmark, unmodified: CoreMark (github.com/eembc/coremark at 1f483d5) with ITERATIONS=--iter (2000)
@@ -30,7 +33,7 @@ newlib's system calls, the same for every target.
    each. --bench-cc compiles the benchmark's own files with another compiler (e.g. Arm's clang for the M3, with
    --bench-cc-flag=--target=thumbv7m-none-eabi ...), linked by GCC with its C library.
 2. Runs it on the Arty with the loader of the target's harness (cerise_benchmark.py, ibex_benchmark.py,
-   el2_benchmark.py, m3_benchmark.py), the bitstream in --bitstream already loaded (--program loads it first), and
+   el2_benchmark.py, m3_benchmark.py; rv-arty-bench's tools/rvb_load.py through m3_benchmark.py), the bitstream in --bitstream already loaded (--program loads it first), and
    records the UART until the benchmark's last line, --idle seconds without output, or --timeout.
 3. Decodes the UART output and appends one JSON record to --results (build/std_bench/results.jsonl): CoreMark's
    ticks (cycles) and validation, or Dhrystone's cycles (dhry_port.c prints them) and final values, and the per-MHz
@@ -40,7 +43,8 @@ The board is shared: run this under the board lock, e.g. flock ~/repos/.arty-boa
 
 Environment: the compiler in PATH, or --gcc; COREMARK_SRC and DHRY_SRC, the benchmarks' sources (default
 ../bench-src/coremark and ../bench-src/dhrystone beside this checkout); CERISE, IBEX_ARTY, EL2_ARTY, M3_ARTY, the
-checkouts the loaders take their OpenOCD configurations and the M3's loader from.
+checkouts the loaders take their OpenOCD configurations and the M3's loader from; RV_ARTY, rv-arty-bench (default
+../rv-arty-bench beside this checkout).
 """
 import argparse
 import datetime
@@ -69,7 +73,13 @@ TARGETS = {
     'm3': dict(gcc='arm-none-eabi-gcc', arch=['-mcpu=cortex-m3', '-mthumb'],
                dir=os.path.join(ROOT, 'target', 'cortex-m3-arty'), startup='startup.s', bit='m3_arty',
                name='Cortex-M3'),
+    'vexii': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
+                  dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='VexiiRiscv'),
+    'hazard3': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imac_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
+                    dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='Hazard3'),
 }
+# the targets of rv-arty-bench: its UART loader, as the M3's
+RVB = ('vexii', 'hazard3')
 # the end of each benchmark's output, once complete
 DONE = {'coremark': re.compile(r'Correct operation validated|Errors detected|ERROR'),
         'dhrystone': re.compile(r'Dhrystones per Second:\s*[\d.]+')}
@@ -255,10 +265,13 @@ def main():
         a.ibex = os.environ.get('IBEX_ARTY', os.path.join(ROOT, '..', '..', 'ibex-arty-bench'))
         a.el2 = os.environ.get('EL2_ARTY', os.path.join(ROOT, '..', '..', 'veer-arty-bench'))
         a.m3 = os.environ.get('M3_ARTY', os.path.join(ROOT, '..', 'm3-arty-bench'))
+        a.rvb = os.environ.get('RV_ARTY', os.path.join(ROOT, '..', 'rv-arty-bench'))
         if a.program:
             bit = os.path.join(a.bitstream, t['bit'] + '.bit')
             if a.target == 'm3':
                 cfg = ['-f', os.path.join(a.m3, 'fpga', 'openocd.cfg')]
+            elif a.target in RVB:
+                cfg = ['-f', os.path.join(a.rvb, 'fpga', 'openocd.cfg')]
             else:
                 cfg = ['-c', 'set CERISE_RAW 1', '-f', os.path.join(a.cerise, 'fpga', 'arty', 'openocd.cfg')]
             cb.run(['openocd', *cfg, '-c', f'init; pld load 0 {bit}; shutdown'])
@@ -269,6 +282,9 @@ def main():
         if a.target == 'm3':
             import m3_benchmark
             err = m3_benchmark.board_run(a, elf, log, decodes)
+        elif a.target in RVB:
+            import m3_benchmark
+            err = m3_benchmark.board_run(a, elf, log, decodes, os.path.join(a.rvb, 'tools'), 'rvb_load')
         else:
             if a.target == 'ibex':
                 import ibex_benchmark
