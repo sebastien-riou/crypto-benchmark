@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""CoreMark and Dhrystone 2.1 on every core of the Arty benchmarks, built by GCC: build, run on the board, report.
+"""CoreMark, Dhrystone 2.1 and pqcmark on every core of the Arty benchmarks, built by GCC: build, run on the board,
+report.
 
-    python3 std_bench/std_bench.py <target> {coremark,dhrystone} --bitstream <dir> [--program] [--gcc <gcc>]
-    python3 std_bench/std_bench.py <target> {coremark,dhrystone} --uart-log <log>   (decode a log only)
+    python3 std_bench/std_bench.py <target> {coremark,dhrystone,pqcmark} --bitstream <dir> [--program] [--gcc <gcc>]
+    python3 std_bench/std_bench.py <target> {coremark,dhrystone,pqcmark} --uart-log <log>   (decode a log only)
+
+pqcmark (PQC, SHA-2 and AES; one timed iteration, cold caches before every timed call) is built from its checkout
+(PQCMARK_SRC) with the implementation of --impl (default ref): its core/, api/ and impl/<impl>/, and the port
+std_bench/port/pqc_portme.c. None of these systems has a cache; the cores with dynamic branch prediction (VeeR EL2,
+VexiiRiscv, Hazard3) run pqcmark's scrub before every timed call (cold: scrub 8192), the others nothing (cold: none).
 
 The standard benchmarks of the cerise repository's comparison of cores (its docs/performance/), with the settings of
 Cerise's own ports (cerise sw/coremark, sw/dhrystone, tools/bench_c.py), for the cores Cerise is compared with and
@@ -42,7 +48,7 @@ newlib's system calls, the same for every target.
 The board is shared: run this under the board lock, e.g. flock ~/repos/.arty-board.lock python3 std_bench/...
 
 Environment: the compiler in PATH, or --gcc; COREMARK_SRC and DHRY_SRC, the benchmarks' sources (default
-../bench-src/coremark and ../bench-src/dhrystone beside this checkout); CERISE, IBEX_ARTY, EL2_ARTY, M3_ARTY, the
+../bench-src/coremark and ../bench-src/dhrystone beside this checkout); PQCMARK_SRC, pqcmark (default ../pqcmark); CERISE, IBEX_ARTY, EL2_ARTY, M3_ARTY, the
 checkouts the loaders take their OpenOCD configurations and the M3's loader from; RV_ARTY, rv-arty-bench (default
 ../rv-arty-bench beside this checkout).
 """
@@ -69,20 +75,25 @@ TARGETS = {
                  name='Ibex'),
     'el2': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs', *RV],
                 dir=os.path.join(ROOT, 'target', 'rv32-el2-arty'), startup='startup.s', bit='top_arty_el2',
-                name='VeeR EL2'),
+                name='VeeR EL2', scrub=8192),
     'm3': dict(gcc='arm-none-eabi-gcc', arch=['-mcpu=cortex-m3', '-mthumb'],
                dir=os.path.join(ROOT, 'target', 'cortex-m3-arty'), startup='startup.s', bit='m3_arty',
                name='Cortex-M3'),
     'vexii': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
-                  dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='VexiiRiscv'),
+                  dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='VexiiRiscv',
+                  scrub=8192),
     'hazard3': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imac_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
-                    dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='Hazard3'),
+                    dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='Hazard3',
+                    scrub=8192),
 }
 # the targets of rv-arty-bench: its UART loader, as the M3's
 RVB = ('vexii', 'hazard3')
 # the end of each benchmark's output, once complete
 DONE = {'coremark': re.compile(r'Correct operation validated|Errors detected|ERROR'),
-        'dhrystone': re.compile(r'Dhrystones per Second:\s*[\d.]+')}
+        'dhrystone': re.compile(r'Dhrystones per Second:\s*[\d.]+'),
+        'pqcmark': re.compile(r'PQCMark \S+ : [^\n]*\n|Errors detected')}
+# pqcmark's report: the memories of these systems
+PQC_MEMORY = 'code and data in on-chip block RAM, zero wait states'
 
 
 def read_version(bitdir, base):
@@ -133,6 +144,28 @@ def build(a, t, hz):
                                                 'core_util.c')] + [os.path.join(port, 'core_portme.c')]
         flags = [f'-I{src}', f'-DITERATIONS={a.iter}', f'-DFLAGS_STR="-O{a.opt}"']
         name = f'coremark_O{a.opt}{tag}_i{a.iter}_hz{hz}'
+    elif a.bench == 'pqcmark':
+        src = os.path.abspath(os.environ.get('PQCMARK_SRC', os.path.join(ROOT, '..', 'pqcmark')))
+        v = subprocess.run(['make', '-s', '-C', src, f'IMPL={a.impl}', 'impl-vars'], capture_output=True, text=True,
+                           check=True).stdout
+        mk = dict(line.split('=', 1) for line in v.splitlines() if '=' in line)
+        rel = lambda f: f if os.path.isabs(f) else os.path.join(src, f)  # noqa: E731
+        bench = [rel(f) for f in (mk['CORE_SRC'] + ' ' + mk['IMPL_SRC']).split()] + \
+            [os.path.join(port, 'pqc_portme.c')]
+        if a.bench_cc:
+            vv = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
+            pqc_cc = vv.splitlines()[0] if vv else a.bench_cc.split()[0]
+            pqc_flags = ' '.join([f'-O{a.opt}', *a.bench_cc_flag, *a.cflag])
+        else:
+            pqc_cc = f'GCC {version}'
+            pqc_flags = ' '.join([*arch, f'-O{a.opt}', *a.cflag])
+        flags = [f'-I{src}/api', f'-I{src}/core', *[i[:2] + rel(i[2:]) for i in mk['IMPL_INC'].split()],
+                 f'-DPQC_COMPILER="{pqc_cc}"', f'-DPQC_FLAGS="{pqc_flags}"', f'-DPQC_MEMORY="{PQC_MEMORY}"']
+        if t.get('scrub'):
+            flags.append(f'-DPQC_SCRUB_BYTES={t["scrub"]}')
+        pqc_rev = subprocess.run(['git', '-C', src, 'describe', '--always', '--dirty'], capture_output=True,
+                                 text=True).stdout.strip()
+        name = f'pqcmark-{pqc_rev}_{a.impl}_O{a.opt}{tag}_hz{hz}'
     else:
         src = os.environ.get('DHRY_SRC', os.path.join(ROOT, '..', 'bench-src', 'dhrystone'))
         bench = [os.path.join(src, 'dhry_1.c'), os.path.join(src, 'dhry_2.c'), os.path.join(port, 'dhry_port.c')]
@@ -173,6 +206,28 @@ def build(a, t, hz):
 
 def decode(bench, text, hz):
     """(record fields, error or None) from the UART output"""
+    if bench == 'pqcmark':
+        text = text.replace('\r', '')
+        ops, fams = {}, {}
+        for m in re.finditer(r'^(\S.*?)\s+(\d+)\s+(\d+)\s+(-|[\d.]+)\s+(n/a|\d+)$', text, re.M):
+            ops[m.group(1)] = dict(calls=int(m.group(2)), cycles=int(m.group(3)),
+                                   cycles_per_byte=None if m.group(4) == '-' else float(m.group(4)),
+                                   stack=None if m.group(5) == 'n/a' else int(m.group(5)))
+        for m in re.finditer(r'^(\S.*?)\s+(\d+)\s+([\d.]+) %$', text, re.M):
+            fams[m.group(1)] = dict(cycles=int(m.group(2)), share=float(m.group(3)))
+        it = re.search(r'^Iteration\s+(\d+) cycles', text, re.M)
+        line = re.search(r'PQCMark \S+ : ([\d.]+) iterations/s at ([\d.]+) MHz.*', text)
+        cold = re.search(r'^Cold caches\s*:\s*(.*)$', text, re.M)
+        ovh = re.search(r'^Timer overhead\s*:\s*(\d+)', text, re.M)
+        selftest = 'Self-test with official vectors: passed' in text
+        valid = 'Correct operation validated.' in text and 'Errors detected' not in text and selftest
+        if not (it and len(ops) == 12 and len(fams) == 5):
+            return {}, 'pqcmark output incomplete'
+        c = int(it.group(1))
+        rec = dict(cycles=c, iterations_per_second=hz / c, operations=ops, families=fams, selftest=selftest,
+                   validated=valid, cold=cold.group(1) if cold else None,
+                   timer_overhead=int(ovh.group(1)) if ovh else None, pqcmark_line=line.group(0) if line else None)
+        return rec, None if valid and line else 'pqcmark: not validated'
     if bench == 'coremark':
         ticks = re.search(r'Total ticks\s*:\s*(\d+)', text)
         iters = re.search(r'Iterations\s*:\s*(\d+)', text)
@@ -212,7 +267,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], epilog=__doc__.split('\n', 3)[3],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('target', choices=sorted(TARGETS))
-    ap.add_argument('bench', choices=['coremark', 'dhrystone'])
+    ap.add_argument('bench', choices=['coremark', 'dhrystone', 'pqcmark'])
     ap.add_argument('--bitstream', help='the bitstream\'s folder: its .bit, and .version for the clock')
     ap.add_argument('--hz', type=int, help='the clock, if not from --bitstream')
     ap.add_argument('--program', action='store_true', help='load the bitstream into the FPGA first')
@@ -228,6 +283,7 @@ def main():
                     help='a flag for --bench-cc, e.g. --target=thumbv7m-none-eabi; repeat')
     ap.add_argument('--iter', type=int, default=2000, help='CoreMark iterations (default 2000)')
     ap.add_argument('--runs', type=int, default=1000000, help='Dhrystone runs (default 1,000,000)')
+    ap.add_argument('--impl', default='ref', help="pqcmark's implementation, impl/<impl> (default ref)")
     ap.add_argument('--no-run', action='store_true', help='build only')
     ap.add_argument('--uart-log', help='decode this UART log: no build, no run (give --hz or --bitstream)')
     ap.add_argument('--results', default=os.path.join(ROOT, 'build', 'std_bench', 'results.jsonl'))
@@ -306,6 +362,10 @@ def main():
     if a.bench == 'coremark' and fields:
         print(f'{t["name"]} CoreMark: {fields["cycles"]:,} cycles for {fields["iterations"]} iterations, '
               f'{fields["coremark_per_mhz"]:.3f} CoreMark/MHz, validated {fields["validated"]}')
+    elif a.bench == 'pqcmark' and fields:
+        print(f'{t["name"]} pqcmark ({a.impl}): {fields["cycles"]:,} cycles for the iteration, '
+              f'{fields["iterations_per_second"]:.3f} iterations/s at {hz / 1e6:.3f} MHz, validated {fields["validated"]}; '
+              + ', '.join(f'{k} {v["share"]} %' for k, v in fields['families'].items()))
     elif fields:
         print(f'{t["name"]} Dhrystone: {fields["cycles_per_run"]:.1f} cycles a run, '
               f'{fields["dmips_per_mhz"]:.3f} DMIPS/MHz, {fields["final_values_checked"]} final values, '
