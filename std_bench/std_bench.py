@@ -136,8 +136,9 @@ def build(a, t, hz):
             ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-'))[:40] for f in a.bench_cc_flag
                     if not f.startswith(('--sysroot', '--target')))
     libs = []  # pqcmark: an implementation's prebuilt libraries (impl/fable)
-    ld = ['-T', link_script(t, out), '-nostartfiles', '--specs=nano.specs', '-Wl,--gc-sections',
-          '-u', '_printf_float']
+    ld = ['-T', link_script(t, out), '-nostartfiles', '--specs=nano.specs', '-Wl,--gc-sections']
+    if a.bench != 'pqcmark':  # pqcmark prints without printf
+        ld += ['-u', '_printf_float']
     sys_c = [os.path.join(t['dir'], t['startup']), os.path.join(t['dir'], 'hal.c'), os.path.join(port, 'syscalls.c')]
     if a.bench == 'coremark':
         src = os.environ.get('COREMARK_SRC', os.path.join(ROOT, '..', 'bench-src', 'coremark'))
