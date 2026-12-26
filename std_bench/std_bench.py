@@ -156,8 +156,8 @@ def pqcmark_parts(a, t, port, arch, pqc_cc, tag, hz):
 
 def build_llvm(a, t, hz):
     """pqcmark by Cerise's own toolchain (CERISE_LLVM): clang, lld, and the Cerise run time's start-up, linker script
-    (128 KiB of code RAM, 256 KiB of data RAM, a 128 KiB stack) and picolibc; the target's hal.c. (path, version,
-    command)"""
+    (128 KiB of code RAM, 256 KiB of data RAM, a 128 KiB stack: its --defsym before -T, as cerise-memory.ld says)
+    and picolibc; the target's hal.c. (path, version, command)"""
     if a.bench != 'pqcmark':
         sys.exit(f'{a.target}: pqcmark only')
     llvm = os.environ.get('CERISE_LLVM') or sys.exit('CERISE_LLVM: the Cerise toolchain')
@@ -183,7 +183,7 @@ def build_llvm(a, t, hz):
     cmd = [cc, '--target=riscv32-unknown-elf', f'--sysroot={sysroot}', *arch, f'-O{a.opt}', *a.cflag, '-g',
            '-ffunction-sections', '-fdata-sections', f'-I{port}', f'-DBENCH_HZ={hz}u', f'-DBENCH_TARGET="{t["name"]}"',
            '-DPQC_CERISE_RUNTIME', *flags, '-nostdlib', '-fuse-ld=lld', f'-L{out}/ld', f'-L{sysroot}/lib',
-           '-Wl,-T,cerise.ld', '-Wl,--defsym=__stack_size=131072', '-Wl,--gc-sections', f'-Wl,-Map={elf[:-4]}.map',
+           '-Wl,--defsym=__stack_size=131072', '-Wl,-T,cerise.ld', '-Wl,--gc-sections', f'-Wl,-Map={elf[:-4]}.map',
            '-o', elf, *bench, os.path.join(t['dir'], 'hal.c'), *libs,
            '-Wl,--start-group', '-lc', '-lcerise', '-lclang_rt.builtins', '-Wl,--end-group']
     print('+ ' + ' '.join(cmd), flush=True)
@@ -268,10 +268,10 @@ def decode(bench, text, hz):
     if bench == 'pqcmark':
         text = text.replace('\r', '')
         ops, fams = {}, {}
-        for m in re.finditer(r'^(\S.*?)\s+(\d+)\s+(\d+)\s+(-|[\d.]+)\s+(n/a|\d+)$', text, re.M):
+        for m in re.finditer(r'^(\S.*?)\s+(\d+)\s+(\d+)\s+(-|[\d.]+)\s+(n/a|overflow|\d+)$', text, re.M):
             ops[m.group(1)] = dict(calls=int(m.group(2)), cycles=int(m.group(3)),
                                    cycles_per_byte=None if m.group(4) == '-' else float(m.group(4)),
-                                   stack=None if m.group(5) == 'n/a' else int(m.group(5)))
+                                   stack={'n/a': None, 'overflow': 'overflow'}.get(m.group(5)) or int(m.group(5)))
         for m in re.finditer(r'^(\S.*?)\s+(\d+)\s+([\d.]+) %$', text, re.M):
             fams[m.group(1)] = dict(cycles=int(m.group(2)), share=float(m.group(3)))
         it = re.search(r'^Iteration\s+(\d+) cycles', text, re.M)
