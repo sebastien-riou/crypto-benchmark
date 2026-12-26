@@ -135,6 +135,7 @@ def build(a, t, hz):
         tag += '_' + re.sub(r'[^\w.-]', '', os.path.basename(a.bench_cc.split()[0])) + (m.group(1) if m else '') + \
             ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-'))[:40] for f in a.bench_cc_flag
                     if not f.startswith(('--sysroot', '--target')))
+    libs = []  # pqcmark: an implementation's prebuilt libraries (impl/fable)
     ld = ['-T', link_script(t, out), '-nostartfiles', '--specs=nano.specs', '-Wl,--gc-sections',
           '-u', '_printf_float']
     sys_c = [os.path.join(t['dir'], t['startup']), os.path.join(t['dir'], 'hal.c'), os.path.join(port, 'syscalls.c')]
@@ -146,8 +147,8 @@ def build(a, t, hz):
         name = f'coremark_O{a.opt}{tag}_i{a.iter}_hz{hz}'
     elif a.bench == 'pqcmark':
         src = os.path.abspath(os.environ.get('PQCMARK_SRC', os.path.join(ROOT, '..', 'pqcmark')))
-        v = subprocess.run(['make', '-s', '-C', src, f'IMPL={a.impl}', 'impl-vars'], capture_output=True, text=True,
-                           check=True).stdout
+        v = subprocess.run(['make', '-s', '-C', src, f'IMPL={a.impl}', *a.impl_var, 'impl-vars'], capture_output=True,
+                           text=True, check=True).stdout
         mk = dict(line.split('=', 1) for line in v.splitlines() if '=' in line)
         rel = lambda f: f if os.path.isabs(f) else os.path.join(src, f)  # noqa: E731
         bench = [rel(f) for f in (mk['CORE_SRC'] + ' ' + mk['IMPL_SRC']).split()] + \
@@ -159,13 +160,16 @@ def build(a, t, hz):
         else:
             pqc_cc = f'GCC {version}'
             pqc_flags = ' '.join([*arch, f'-O{a.opt}', *a.cflag])
-        flags = [f'-I{src}/api', f'-I{src}/core', *[i[:2] + rel(i[2:]) for i in mk['IMPL_INC'].split()],
+        libs = [rel(f) for f in mk.get('IMPL_LIBS', '').split()]
+        flags = [f'-I{src}/api', f'-I{src}/core',
+                 *[i[:2] + rel(i[2:]) if i.startswith('-I') else i for i in mk['IMPL_INC'].split()],
                  f'-DPQC_COMPILER="{pqc_cc}"', f'-DPQC_FLAGS="{pqc_flags}"', f'-DPQC_MEMORY="{PQC_MEMORY}"']
         if t.get('scrub'):
             flags.append(f'-DPQC_SCRUB_BYTES={t["scrub"]}')
         pqc_rev = subprocess.run(['git', '-C', src, 'describe', '--always', '--dirty'], capture_output=True,
                                  text=True).stdout.strip()
-        name = f'pqcmark-{pqc_rev}_{a.impl}_O{a.opt}{tag}_hz{hz}'
+        itag = ''.join('_' + re.sub(r'[^\w.-]', '', os.path.basename(v.split('=', 1)[1])) for v in a.impl_var)
+        name = f'pqcmark-{pqc_rev}_{a.impl}{itag}_O{a.opt}{tag}_hz{hz}'
     else:
         src = os.environ.get('DHRY_SRC', os.path.join(ROOT, '..', 'bench-src', 'dhrystone'))
         bench = [os.path.join(src, 'dhry_1.c'), os.path.join(src, 'dhry_2.c'), os.path.join(port, 'dhry_port.c')]
@@ -193,9 +197,9 @@ def build(a, t, hz):
             print('+ ' + ' '.join(ccmd), flush=True)
             subprocess.run(ccmd, check=True)
             bench_o.append(o)
-        cmd = [gcc, *arch, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench_o, *sys_o]
+        cmd = [gcc, *arch, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench_o, *sys_o, *libs]
     else:
-        cmd = [gcc, *common, *flags, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench, *sys_o]
+        cmd = [gcc, *common, *flags, *ld, f'-Wl,-Map={elf[:-4]}.map', '-o', elf, *bench, *sys_o, *libs]
     print('+ ' + ' '.join(cmd), flush=True)
     subprocess.run(cmd, check=True)
     size = gcc[:-3] + 'size'
@@ -284,6 +288,8 @@ def main():
     ap.add_argument('--iter', type=int, default=2000, help='CoreMark iterations (default 2000)')
     ap.add_argument('--runs', type=int, default=1000000, help='Dhrystone runs (default 1,000,000)')
     ap.add_argument('--impl', default='ref', help="pqcmark's implementation, impl/<impl> (default ref)")
+    ap.add_argument('--impl-var', action='append', default=[],
+                    help="a variable for pqcmark's impl/<impl>/impl.mk, e.g. FABLE_LIB=<dir> FABLE_SYM=zkn; repeat")
     ap.add_argument('--no-run', action='store_true', help='build only')
     ap.add_argument('--uart-log', help='decode this UART log: no build, no run (give --hz or --bitstream)')
     ap.add_argument('--results', default=os.path.join(ROOT, 'build', 'std_bench', 'results.jsonl'))
