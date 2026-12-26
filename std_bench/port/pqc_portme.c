@@ -7,7 +7,8 @@
  * pqc_scrub() with a PQC_SCRUB_BYTES buffer; the others need nothing.
  *
  * The stack profile paints the free data RAM between the end of the heap (newlib's `end` plus the linker
- * script's minimum heap) and the stack pointer.
+ * script's minimum heap) and the stack pointer; with the Cerise run time (cerise-cheri, cerise-llvm), the stack
+ * from its bottom, which with CHERI is the base of the stack capability.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -19,8 +20,14 @@ static uint8_t scrub_buf[PQC_SCRUB_BYTES];
 #define STR(x) STR2(x)
 #endif
 
+#if defined(__CHERI_PURE_CAPABILITY__)
+/* the stack capability's bounds are the stack: its base, with the stack's capability */
+#elif defined(PQC_CERISE_RUNTIME)
+extern uint8_t __stack_bottom[]; /* the Cerise run time's linker script */
+#else
 extern uint8_t end[];         /* the linker script: the start of the heap and stack */
 #define MIN_HEAP_BYTES 0x200u /* the linker scripts' _Min_Heap_Size */
+#endif
 
 void pqc_portme_init(void) { init(0, 0); }
 
@@ -45,7 +52,14 @@ const char *pqc_portme_cold_method(void) {
 void pqc_portme_putc(char c) { com_tx(&c, 1); }
 
 int pqc_portme_stack(uint8_t **lo) {
+#if defined(__CHERI_PURE_CAPABILITY__)
+  uint8_t *sp = __builtin_cheri_stack_get();
+  *lo = __builtin_cheri_address_set(sp, __builtin_cheri_base_get(sp));
+#elif defined(PQC_CERISE_RUNTIME)
+  *lo = __stack_bottom;
+#else
   *lo = end + MIN_HEAP_BYTES;
+#endif
   return 0;
 }
 

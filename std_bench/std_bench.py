@@ -82,6 +82,16 @@ TARGETS = {
     'vexii': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imc_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
                   dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='VexiiRiscv',
                   scrub=8192),
+    # pqcmark only: Cerise's own toolchain (CERISE_LLVM: clang, lld and the Cerise run time with picolibc), as the
+    # cerise repository ships it; with CHERI (pure capability) and without
+    'cerise-cheri': dict(llvm='cerise-sysroot', arch=['-march=rv32imc_zilsd_zba_zbb_zbkb_zkne_zknd_zknh_zcheripurecap',
+                                                      '-mabi=il32pc64'],
+                         dir=os.path.join(ROOT, 'target', 'rv32y-cerise'), bit='cerise_arty', name='Cerise with CHERI',
+                         cheri=True),
+    'cerise-llvm': dict(llvm='cerise-sysroot-nocheri', arch=['-march=rv32imc_zilsd_zba_zbb_zbkb_zkne_zknd_zknh',
+                                                             '-mabi=ilp32'],
+                        dir=os.path.join(ROOT, 'target', 'rv32y-cerise'), bit='cerise_arty',
+                        name='Cerise without CHERI'),
     'hazard3': dict(gcc='riscv-none-elf-gcc', arch=['-march=rv32imac_zicsr_zifencei_zba_zbb_zbs_zbkb', *RV],
                     dir=os.path.join(HERE, 'rvb'), startup='startup.S', bit='rvb_arty', name='Hazard3',
                     scrub=8192),
@@ -118,8 +128,75 @@ def link_script(t, out):
     return path
 
 
+def pqcmark_parts(a, t, port, arch, pqc_cc, tag, hz):
+    """pqcmark's sources, flags, libraries and build name, from its checkout (PQCMARK_SRC) and impl/<impl>"""
+    src = os.path.abspath(os.environ.get('PQCMARK_SRC', os.path.join(ROOT, '..', 'pqcmark')))
+    v = subprocess.run(['make', '-s', '-C', src, f'IMPL={a.impl}', *a.impl_var, 'impl-vars'], capture_output=True,
+                       text=True, check=True).stdout
+    mk = dict(line.split('=', 1) for line in v.splitlines() if '=' in line)
+    rel = lambda f: f if os.path.isabs(f) else os.path.join(src, f)  # noqa: E731
+    bench = [rel(f) for f in (mk['CORE_SRC'] + ' ' + mk['IMPL_SRC']).split()] + [os.path.join(port, 'pqc_portme.c')]
+    if a.bench_cc:
+        vv = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
+        pqc_cc = vv.splitlines()[0] if vv else a.bench_cc.split()[0]
+        pqc_flags = ' '.join([f'-O{a.opt}', *a.bench_cc_flag, *a.cflag])
+    else:
+        pqc_flags = ' '.join([*arch, f'-O{a.opt}', *a.cflag])
+    libs = [rel(f) for f in mk.get('IMPL_LIBS', '').split()]
+    flags = [f'-I{src}/api', f'-I{src}/core',
+             *[i[:2] + rel(i[2:]) if i.startswith('-I') else i for i in mk['IMPL_INC'].split()],
+             f'-DPQC_COMPILER="{pqc_cc}"', f'-DPQC_FLAGS="{pqc_flags}"', f'-DPQC_MEMORY="{PQC_MEMORY}"']
+    if t.get('scrub'):
+        flags.append(f'-DPQC_SCRUB_BYTES={t["scrub"]}')
+    pqc_rev = subprocess.run(['git', '-C', src, 'describe', '--always', '--dirty'], capture_output=True,
+                             text=True).stdout.strip()
+    itag = ''.join('_' + re.sub(r'[^\w.-]', '', os.path.basename(v.split('=', 1)[1])) for v in a.impl_var)
+    return bench, flags, libs, f'pqcmark-{pqc_rev}_{a.impl}{itag}_O{a.opt}{tag}_hz{hz}'
+
+
+def build_llvm(a, t, hz):
+    """pqcmark by Cerise's own toolchain (CERISE_LLVM): clang, lld, and the Cerise run time's start-up, linker script
+    (128 KiB of code RAM, 256 KiB of data RAM, a 128 KiB stack) and picolibc; the target's hal.c. (path, version,
+    command)"""
+    if a.bench != 'pqcmark':
+        sys.exit(f'{a.target}: pqcmark only')
+    llvm = os.environ.get('CERISE_LLVM') or sys.exit('CERISE_LLVM: the Cerise toolchain')
+    cc = os.path.join(llvm, 'bin', 'clang')
+    v = subprocess.run([cc, '--version'], capture_output=True, text=True, check=True).stdout.splitlines()[0]
+    version = re.search(r'version (\S+)', v).group(1)
+    sysroot = os.path.join(llvm, t['llvm'])
+    out = os.path.join(ROOT, 'build', 'std_bench', f'{a.target}-clang{version}')
+    os.makedirs(os.path.join(out, 'ld'), exist_ok=True)
+    with open(os.path.join(sysroot, 'lib', 'cerise-memory.ld')) as f:
+        mem = f.read()
+    for org, size in (('0x00000000', '128K'), ('0x20000000', '256K')):
+        o = f'ORIGIN = {org}, LENGTH = 64K'
+        assert o in mem, o
+        mem = mem.replace(o, f'ORIGIN = {org}, LENGTH = {size}')
+    with open(os.path.join(out, 'ld', 'cerise-memory.ld'), 'w') as f:
+        f.write(mem)
+    port = os.path.join(HERE, 'port')
+    arch = [*t['arch'], '-mno-relax', '-mtune=cerise', '-mjal-calls']
+    tag = ''.join('_' + re.sub(r'[^\w.-]', '', f.lstrip('-')) for f in a.cflag)
+    bench, flags, libs, name = pqcmark_parts(a, t, port, arch, v, tag, hz)
+    elf = os.path.join(out, name + '.elf')
+    cmd = [cc, '--target=riscv32-unknown-elf', f'--sysroot={sysroot}', *arch, f'-O{a.opt}', *a.cflag, '-g',
+           '-ffunction-sections', '-fdata-sections', f'-I{port}', f'-DBENCH_HZ={hz}u', f'-DBENCH_TARGET="{t["name"]}"',
+           '-DPQC_CERISE_RUNTIME', *flags, '-nostdlib', '-fuse-ld=lld', f'-L{out}/ld', f'-L{sysroot}/lib',
+           '-Wl,-T,cerise.ld', '-Wl,--defsym=__stack_size=131072', '-Wl,--gc-sections', f'-Wl,-Map={elf[:-4]}.map',
+           '-o', elf, *bench, os.path.join(t['dir'], 'hal.c'), *libs,
+           '-Wl,--start-group', '-lc', '-lcerise', '-lclang_rt.builtins', '-Wl,--end-group']
+    print('+ ' + ' '.join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+    with open(elf[:-4] + '.size.txt', 'w') as f:
+        subprocess.run([os.path.join(llvm, 'bin', 'llvm-size'), elf], stdout=f, check=True)
+    return elf, f'clang {version}', cmd
+
+
 def build(a, t, hz):
     """the benchmark's ELF: (path, compiler version)"""
+    if t.get('llvm'):
+        return build_llvm(a, t, hz)
     gcc = a.gcc or t['gcc']
     version = subprocess.run([gcc, '-dumpfullversion'], capture_output=True, text=True, check=True).stdout.strip()
     out = os.path.join(ROOT, 'build', 'std_bench', f'{a.target}-gcc{version}')
@@ -147,30 +224,7 @@ def build(a, t, hz):
         flags = [f'-I{src}', f'-DITERATIONS={a.iter}', f'-DFLAGS_STR="-O{a.opt}"']
         name = f'coremark_O{a.opt}{tag}_i{a.iter}_hz{hz}'
     elif a.bench == 'pqcmark':
-        src = os.path.abspath(os.environ.get('PQCMARK_SRC', os.path.join(ROOT, '..', 'pqcmark')))
-        v = subprocess.run(['make', '-s', '-C', src, f'IMPL={a.impl}', *a.impl_var, 'impl-vars'], capture_output=True,
-                           text=True, check=True).stdout
-        mk = dict(line.split('=', 1) for line in v.splitlines() if '=' in line)
-        rel = lambda f: f if os.path.isabs(f) else os.path.join(src, f)  # noqa: E731
-        bench = [rel(f) for f in (mk['CORE_SRC'] + ' ' + mk['IMPL_SRC']).split()] + \
-            [os.path.join(port, 'pqc_portme.c')]
-        if a.bench_cc:
-            vv = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
-            pqc_cc = vv.splitlines()[0] if vv else a.bench_cc.split()[0]
-            pqc_flags = ' '.join([f'-O{a.opt}', *a.bench_cc_flag, *a.cflag])
-        else:
-            pqc_cc = f'GCC {version}'
-            pqc_flags = ' '.join([*arch, f'-O{a.opt}', *a.cflag])
-        libs = [rel(f) for f in mk.get('IMPL_LIBS', '').split()]
-        flags = [f'-I{src}/api', f'-I{src}/core',
-                 *[i[:2] + rel(i[2:]) if i.startswith('-I') else i for i in mk['IMPL_INC'].split()],
-                 f'-DPQC_COMPILER="{pqc_cc}"', f'-DPQC_FLAGS="{pqc_flags}"', f'-DPQC_MEMORY="{PQC_MEMORY}"']
-        if t.get('scrub'):
-            flags.append(f'-DPQC_SCRUB_BYTES={t["scrub"]}')
-        pqc_rev = subprocess.run(['git', '-C', src, 'describe', '--always', '--dirty'], capture_output=True,
-                                 text=True).stdout.strip()
-        itag = ''.join('_' + re.sub(r'[^\w.-]', '', os.path.basename(v.split('=', 1)[1])) for v in a.impl_var)
-        name = f'pqcmark-{pqc_rev}_{a.impl}{itag}_O{a.opt}{tag}_hz{hz}'
+        bench, flags, libs, name = pqcmark_parts(a, t, port, arch, f'GCC {version}', tag, hz)
     else:
         src = os.environ.get('DHRY_SRC', os.path.join(ROOT, '..', 'bench-src', 'dhrystone'))
         bench = [os.path.join(src, 'dhry_1.c'), os.path.join(src, 'dhry_2.c'), os.path.join(port, 'dhry_port.c')]
@@ -311,7 +365,7 @@ def main():
         log = a.uart_log
     else:
         elf, gcc_version, cmd = build(a, t, hz)
-        rec.update(compiler=f'GCC {gcc_version}', elf=os.path.relpath(elf, ROOT),
+        rec.update(compiler=gcc_version if t.get('llvm') else f'GCC {gcc_version}', elf=os.path.relpath(elf, ROOT),
                    flags=' '.join(x for x in cmd if x.startswith(('-m', '-O', '-D', '-std', '--specs', '-f'))))
         if a.bench_cc:
             v = subprocess.run([a.bench_cc.split()[0], '--version'], capture_output=True, text=True).stdout
@@ -355,7 +409,7 @@ def main():
             elif a.target == 'el2':
                 import el2_benchmark
                 cb.load_and_start = el2_benchmark.load_and_start
-            cb.NO_CHERI = True      # misa without Y: none of these cores has CHERI
+            cb.NO_CHERI = not t.get('cheri')  # misa without Y: no core but cerise-cheri has CHERI
             err = cb.board_run(a, elf, log, decodes)
         if err:
             sys.exit(err)
